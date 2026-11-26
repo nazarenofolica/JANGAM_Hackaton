@@ -54,6 +54,9 @@
         <div class="lg"><span class="sw sw-ring"></span><span>Return limit</span></div>
         <label class="lg lg-toggle"><span class="sw sw-rover"></span><span>Curiosity track</span>
           <input type="checkbox" id="chk-rover" checked></label>
+        <label class="lg lg-toggle" id="lg-class" hidden><span class="sw sw-class"></span><span>Terrain type <small>(clusters)</small></span>
+          <input type="checkbox" id="chk-class"></label>
+        <div id="class-list" hidden></div>
         <div class="legend-title">Stops</div>
         <div class="lg"><span class="dot dot-next"></span><span>Upcoming</span></div>
         <div class="lg"><span class="dot dot-visited"></span><span>Visited</span></div>
@@ -69,6 +72,7 @@
             <div class="metric"><span class="k">Max 200 m</span><span class="v num" id="tr-ahead">–</span></div>
             <div class="metric"><span class="k">Elevation</span><span class="v num" id="tr-elev">–</span></div>
           </div>
+          <div class="metric metric-wide" id="tr-class-row" hidden><span class="k">Terrain type</span><span class="v v-class" id="tr-class">–</span></div>
           <div class="bar"><div class="bar-fill" id="tr-bar"></div><div class="bar-ahead" id="tr-bar-ahead"></div></div>
         </article>
         <article class="card">
@@ -97,6 +101,7 @@
           <div class="sim-head">SIMULATION PANEL</div>
           <div class="fine">Set conditions by hand to test the alerts. Simulated values, not sensor data.</div>
           <div id="sim-rows"></div>
+          <label class="sim-solar"><input type="checkbox" id="sim-solar"> Solar event replay · 20 May 2024</label>
           <div class="sim-foot">
             <label><input type="checkbox" id="sim-sound" checked> Sound</label>
             <button id="sim-reset" class="pill">Reset</button>
@@ -119,6 +124,7 @@
             <div class="metric"><span class="k">Δz</span><span class="v num" id="sp-v3"></span></div>
           </div>
         </div>
+        <div class="pop-note" id="sp-note"></div>
       </div>
 
       <div id="radar-controls">

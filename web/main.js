@@ -66,6 +66,10 @@ async function start() {
     loadTexture(site.layers.hillshade.file), loadTexture(site.layers.hazard.file),
     loadTexture(site.layers.return_time.file),
   ]);
+  // Unsupervised terrain classes: only in packages built with terrain_classes.enabled.
+  const classLayer = site.layers.terrain_classes || null;
+  const texClass = classLayer ? await loadTexture(classLayer.file) : null;
+  const CLASSES = (classLayer && classLayer.classes) || [];
 
   const grid = site.grids.terrain_2m;
   const rgrid = site.grids.routing_4m;
@@ -125,6 +129,24 @@ async function start() {
     const px = ctx.getImageData(0, 0, retW, retH).data;
     for (let i = 0; i < ret.length; i++) ret[i] = px[i * 4];
   }
+  // ---------------------------------------------------------------- terrain-class grid (CPU copy)
+  // Same 4 m grid, so the card can say which class the crew is standing on.
+  let classAt = () => null;
+  if (texClass && CLASSES.length) {
+    const cls = new Uint8Array(retW * retH);
+    const cv = document.createElement('canvas');
+    cv.width = retW; cv.height = retH;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(texClass.image, 0, 0);
+    const px = ctx.getImageData(0, 0, retW, retH).data;
+    for (let i = 0; i < cls.length; i++) cls[i] = px[i * 4];
+    classAt = (x, y) => {
+      const c = clamp(Math.floor(x / rgrid.px_x_m), 0, retW - 1);
+      const r = clamp(Math.floor(retH - y / rgrid.px_y_m), 0, retH - 1);
+      return CLASSES[cls[r * retW + c]] || null;
+    };
+  }
+
   function returnMinutes(x, y) {  // minutes to walk to the pickup, or null if not reachable
     const c = clamp(Math.floor(x / rgrid.px_x_m), 0, retW - 1);
     const r = clamp(Math.floor(retH - y / rgrid.px_y_m), 0, retH - 1);
@@ -152,12 +174,34 @@ async function start() {
   texReturn.colorSpace = THREE.NoColorSpace;
   texReturn.magFilter = texReturn.minFilter = THREE.NearestFilter;
   texReturn.generateMipmaps = false;
+  // The class raster holds CLASS INDICES, so it must never be interpolated: a blend of class 1 and
+  // class 3 would read as class 2, inventing terrain that is not there.
+  let classLut = null;
+  if (texClass) {
+    texClass.colorSpace = THREE.NoColorSpace;
+    texClass.magFilter = texClass.minFilter = THREE.NearestFilter;
+    texClass.generateMipmaps = false;
+    const data = new Uint8Array(Math.max(CLASSES.length, 1) * 4);
+    CLASSES.forEach((c, i) => {
+      const h = String(c.color || '#888888').replace('#', '');
+      data[i * 4] = parseInt(h.slice(0, 2), 16); data[i * 4 + 1] = parseInt(h.slice(2, 4), 16);
+      data[i * 4 + 2] = parseInt(h.slice(4, 6), 16); data[i * 4 + 3] = 255;
+    });
+    classLut = new THREE.DataTexture(data, Math.max(CLASSES.length, 1), 1, THREE.RGBAFormat);
+    classLut.magFilter = classLut.minFilter = THREE.NearestFilter;
+    classLut.colorSpace = THREE.NoColorSpace;
+    classLut.needsUpdate = true;
+  }
 
   // One shader for the whole ground: tinted relief + red slope mask + amber return isochrone.
   const terrainMat = new THREE.ShaderMaterial({
     depthTest: false,
     uniforms: {
       tHill: { value: texHill }, tHazard: { value: texHazard }, tReturn: { value: texReturn },
+      tClass: { value: texClass || texReturn },      // a sampler must always be bound
+      tClassLut: { value: classLut || texReturn },
+      uClassOn: { value: 0.0 },                      // 0 = layer off (default)
+      uClassCount: { value: Math.max(CLASSES.length, 1) },
       uRetSize: { value: new THREE.Vector2(retW, retH) },
       uLevel: { value: 1e6 },
     },
@@ -165,9 +209,9 @@ async function start() {
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D tHill, tHazard, tReturn;
+      uniform sampler2D tHill, tHazard, tReturn, tClass, tClassLut;
       uniform vec2 uRetSize;
-      uniform float uLevel;
+      uniform float uLevel, uClassOn, uClassCount;
       varying vec2 vUv;
       const vec3 RED = vec3(1.0, 0.231, 0.188);
       const vec3 AMBER = vec3(1.0, 0.702, 0.0);
@@ -180,6 +224,11 @@ async function start() {
         float h = texture2D(tHill, vUv).r;
         float t = clamp((h - 0.2) / 0.8, 0.0, 1.0);
         vec3 col = mix(vec3(0.020, 0.030, 0.045), vec3(0.30, 0.37, 0.45), t * t);
+        // learned terrain difficulty, under the hazard mask: the hard slope limit must stay readable
+        // terrain class: the byte IS the class index, so round it and look the colour up in the LUT
+        float cls = floor(texture2D(tClass, vUv).r * 255.0 + 0.5);
+        vec3 clsCol = texture2D(tClassLut, vec2((cls + 0.5) / uClassCount, 0.5)).rgb;
+        col = mix(col, clsCol, uClassOn * 0.5);
         col = mix(col, RED, texture2D(tHazard, vUv).a * 0.7);
 
         // return time in minutes: bilinear between cell centres, never across unreachable (255) cells
@@ -344,7 +393,7 @@ async function start() {
   {
     const s = route.summary, v = route.validation;
     const li = (arr) => `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    const row = (k, val, kind) => `<tr><td>${esc(k)}</td><td class="num">${esc(val)}</td><td class="fine">${esc(kind)}</td></tr>`;
+    const row = (k, val, kind) => `<tr><td>${esc(k)}</td><td class="num wrap">${esc(val)}</td><td class="fine">${esc(kind)}</td></tr>`;
     $('info-body').innerHTML = `
       <h3>Scenario</h3>
       <table>
@@ -425,7 +474,7 @@ async function start() {
     { id: 'rad', label: 'Radiation', unit: 'µGy/day', min: 0, max: 1000, step: 1, auto: true, toV: (x) => RLO * Math.pow(RHI / RLO, x / 1000), toX: (v) => (1000 * Math.log(clamp(v, RLO, RHI) / RLO)) / Math.log(RHI / RLO), bad: (v) => v > rad.alert.threshold, say: 'Radiation high', fmt: (v) => fmtInt(v), spoken: (v) => `${Math.round(v)} micrograys per day` },
     { id: 'tod', label: 'Time of day', unit: 'LMST', min: 0, max: 23.75, step: 0.25, auto: true, bad: (v, manual) => (manual || state.t >= 0) && (v < w0 || v >= w1), say: 'Outside the EVA window', fmt: (v) => fmtHM(v * 60), spoken: (v) => `${Math.floor(v)} ${String(Math.round((v % 1) * 60)).padStart(2, '0')} local time` },
   ];
-  const sim = { manual: {}, sound: true, active: new Set(), audio: null };
+  const sim = { manual: {}, sound: true, active: new Set(), audio: null, solar: false };
   const simVal = (c, auto) => (sim.manual[c.id] !== undefined ? sim.manual[c.id] : c.auto ? auto[c.id] : c.def);
   for (const c of COND) {
     const row = document.createElement('label');
@@ -440,7 +489,12 @@ async function start() {
     $('sim-panel').hidden = !open;
     $('sim-toggle').setAttribute('aria-expanded', String(open));
   });
-  $('sim-reset').addEventListener('click', () => { sim.manual = {}; updateSim(); });
+  $('sim-reset').addEventListener('click', () => { sim.manual = {}; sim.solar = false; $('sim-solar').checked = false; updateSim(); });
+  $('sim-solar').addEventListener('change', (e) => {
+    sim.solar = e.target.checked;
+    if (sim.solar) delete sim.manual.rad;      // the replay drives the rate, so drop a manual override
+    updateSim();
+  });
   $('sim-sound').addEventListener('change', (e) => { sim.sound = e.target.checked; if (!sim.sound && window.speechSynthesis) speechSynthesis.cancel(); });
   if (window.speechSynthesis) speechSynthesis.getVoices();   // starts loading the voice list
 
@@ -472,11 +526,25 @@ async function start() {
     } catch (e) { console.warn(e); }
   }
 
+  // Solar event replay: the 2024-05-20 solar particle event as MSL RAD actually measured it.
+  // Historical observation replayed on the mission clock, never a forecast.
+  const SE = rad.solar_event, SE_H = (SE && SE.hourly) || [];
+  const sePeak = SE_H.reduce((best, p, i) => (p.value > SE_H[best].value ? i : best), 0);
+  const SE_PEAK_AT_MIN = 90;        // the peak lands 90 min into the EVA, so it falls while the crew is walking
+  function solarAt(t) {             // mission minute -> replayed dose rate (uGy/day)
+    if (!SE_H.length) return null;
+    if (SE_H.length === 1) return SE_H[0].value;
+    const h = clamp(sePeak + (t - SE_PEAK_AT_MIN) / 60, 0, SE_H.length - 1);
+    const i = Math.min(SE_H.length - 2, Math.floor(h));
+    return lerp(SE_H[i].value, SE_H[i + 1].value, h - i);
+  }
+
   function updateSim() {
     const clock = (((startLmstMin + state.t) / 60) % 24 + 24) % 24;
     const tod = sim.manual.tod !== undefined ? sim.manual.tod : clock;
     const st = radStats(tod);
-    const auto = { rad: st.avg ?? rad.reference.value, tod: clock };
+    const solar = sim.solar && SE_H.length > 0;
+    const auto = { rad: (solar ? solarAt(state.t) : st.avg) ?? rad.reference.value, tod: clock };
     const now = new Set(), chips = [], fresh = [];
     for (const c of COND) {
       const manual = sim.manual[c.id] !== undefined, v = simVal(c, auto), bad = c.bad(v, manual);
@@ -495,7 +563,9 @@ async function start() {
     $('rad-now').textContent = n(radNow);
     $('rad-now').parentElement.classList.toggle('over', radNow > rad.alert.threshold);
     $('rad-avg').textContent = n(st.avg); $('rad-min').textContent = n(st.min); $('rad-max').textContent = n(st.max);
-    $('rad-win').textContent = st.label;
+    $('rad-win').textContent = solar
+      ? `Replay · ${SE.date} solar particle event measured by RAD (historical, not a prediction)`
+      : st.label;
   }
 
   // stop pop-up (one per stop, opened from its marker)
@@ -508,6 +578,13 @@ async function start() {
       $('sp-photo-btn').hidden = !p;
       $('sp-photo-btn').parentElement.classList.toggle('no-photo', !p);
       if (p) { $('sp-photo').src = PKG + p.file; $('sp-photo').alt = `Curiosity Navcam image near ${s.name}`; $('sp-credit').textContent = p.credit; }
+      // science objective: written per stop in configs/packages/gale_radar.yaml (science_notes)
+      const note = $('sp-note'), src = String(s.science_source || '');
+      const link = /^https:\/\//.test(src) ? ` <a href="${esc(src)}" target="_blank" rel="noopener">source ↗</a>` : '';
+      note.classList.toggle('pending', !s.science_note);
+      note.innerHTML = s.science_note
+        ? `<span class="k">Objective</span>${esc(s.science_note)}${link}`
+        : '<span class="k">Objective</span>pending';
     }
     refresh();
   }
@@ -554,6 +631,19 @@ async function start() {
   $('btn-play').addEventListener('click', togglePlay);
   $('tl-input').addEventListener('input', (e) => { state.t = clamp(Number(e.target.value), T0, evaTotal); state.snapHeading = true; refresh(); });
   $('chk-rover').addEventListener('change', (e) => { for (const l of trackLines) l.visible = e.target.checked; refresh(); });
+  if (classLayer) {
+    $('lg-class').hidden = false;
+    $('lg-class').title = classLayer.derivation || '';
+    $('class-list').innerHTML = CLASSES.map((c) => `<div class="cls" title="${esc(
+      `${(c.area_share * 100).toFixed(1)} % of the area · Curiosity crossed it ${c.rover_preference}x its area share`)}">`
+      + `<i style="background:${esc(c.color)}"></i><span><b>${esc(c.reading)}</b> · `
+      + `${(c.area_share * 100).toFixed(0)} % · rover ${c.rover_preference.toFixed(2)}×</span></div>`).join('');
+    $('chk-class').addEventListener('change', (e) => {
+      terrainMat.uniforms.uClassOn.value = e.target.checked ? 1.0 : 0.0;
+      $('class-list').hidden = !e.target.checked;
+      refresh();
+    });
+  }
   window.addEventListener('keydown', (e) => {
     if (e.target.closest('select, input[type="checkbox"]')) return;
     if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
@@ -631,6 +721,12 @@ async function start() {
     $('tr-slope').innerHTML = `${pos.slope.toFixed(1)}<small>°</small>`;
     $('tr-ahead').innerHTML = `${ahead.toFixed(1)}<small>°</small>`;
     $('tr-elev').innerHTML = `${fmtInt(pos.z)}<small>m</small>`;
+    const here = classAt(pos.x, pos.y);          // terrain class the crew is standing on
+    $('tr-class-row').hidden = !here;
+    if (here) {
+      $('tr-class').innerHTML = `<i style="background:${esc(here.color)}"></i>${esc(here.reading)}`;
+      $('tr-class-row').title = `Curiosity crossed this class ${here.rover_preference.toFixed(2)}x its area share`;
+    }
     $('tr-bar').style.width = `${clamp(pos.slope / slopeLimit, 0, 1) * 100}%`;
     $('tr-bar-ahead').style.left = `calc(${clamp(ahead / slopeLimit, 0, 1) * 100}% - 2px)`;
     const back = returnMinutes(pos.x, pos.y);
@@ -674,7 +770,6 @@ async function start() {
     if (s) {
       const m = stopMk.find((x) => x.s === s), pop = $('stop-pop'), cls = stopClass(s, tc);
       pop.className = `only-2d ${cls}`;
-      pop.style.transform = `translate(${clamp(m.sx + 18, 8, state.w - 276).toFixed(0)}px, ${clamp(m.sy - 24, 8, state.h - 190).toFixed(0)}px)`;
       const set = (k1, v1, k2, v2) => { $('sp-k1').textContent = k1; $('sp-v1').innerHTML = v1; $('sp-k2').textContent = k2; $('sp-v2').innerHTML = v2; };
       const unit = (v, u) => `${v}<small>${u}</small>`;
       if (s.role === 'context') set('Straight line', unit(fmtInt(Math.hypot(s.x - pos.x, s.y - pos.y)), 'm'), 'Route', 'off route');
@@ -683,6 +778,9 @@ async function start() {
       else if (s.role === 'pickup' || s.role === 'start') set('Status', s.role === 'start' ? 'start' : 'arrived', 'LMST', fmtHM(startLmstMin + s.arrive_t_min));
       else set('Status', 'visited', 'Left at', unit(fmtHM(startLmstMin + s.depart_t_min), 'LMST'));
       $('sp-v3').innerHTML = unit(fmtSigned(s.z - pos.z), 'm');
+      // placed last, once the content (including the science objective) is in: the height is not fixed
+      const ph = pop.offsetHeight || 190;
+      pop.style.transform = `translate(${clamp(m.sx + 18, 8, state.w - 276).toFixed(0)}px, ${clamp(m.sy - 24, 8, Math.max(8, state.h - ph - 8)).toFixed(0)}px)`;
     }
   }
 

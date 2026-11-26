@@ -110,6 +110,7 @@ Start from `site.json`: it lists every layer and file with its encoding, units, 
 | `hazard` | `terrain/hazard_slope.png` | 2 m | RGBA, red where slope > 20°, transparent elsewhere |
 | `elevation` | `terrain/elevation_4m.u16` | 4 m | raw uint16 little-endian; `z_m = offset + scale * v` (see `encoding`) |
 | `return_time` | `terrain/return_time_4m.png` | 4 m | uint8; **minutes to walk to the pickup = 2 × value**; 255 = unreachable |
+| `terrain_classes` | `terrain/terrain_classes_4m.png` | 4 m | uint8 **class index** (0–4), not a quantity. Sample with `NearestFilter`: a blend of class 1 and 3 reads as class 2. Colours and readings come from `site.json › layers.terrain_classes.classes`. **Absent when the package is built with `terrain_classes.enabled: false`** — the viewer then hides its legend rows |
 
 ### Files (`site.json › files`)
 - `route/route.json` — the modelled route.
@@ -122,7 +123,8 @@ Start from `site.json`: it lists every layer and file with its encoding, units, 
   Start a new polyline where `break_before` is true.
 - `science/stops.json` — 9 named stops. `role`: `start | science | pickup | context`; `visited`, `order`,
   `x, y, z`, `arrive_t_min`, `depart_t_min`, `dist_m` (along the route), `photos[]` (`file`, `sol`, `date_utc`,
-  `credit`), `science_note` (**empty until the team writes it** → show "Objective: pending").
+  `credit`), `science_note` + `science_source` (written per stop in `configs/packages/gale_radar.yaml`
+  → shown as "Objective" in the pop-up; empty → "Objective: pending").
 - `environment/radiation.json` — RAD: `climatology` (hourly means by calendar day `MM-DD` and UTC hour over all
   years: `by_day[day].mean|min|max|n[hour]`, plus `hourly_range`), `reference.value` (µGy/day, with dates), `illustrative_budget`, `alert`
   (threshold), `annual_median`, `monthly_median[]`, `gaps[]`, `solar_event` (`hourly[]` for the 2024-05-20 replay,
@@ -138,8 +140,10 @@ Start from `site.json`: it lists every layer and file with its encoding, units, 
 - `remaining = scenario.eva_duration_h * 60 − t`.
 - Return margin at the current position = `remaining − return_time(x, y)` (minutes).
 - LMST shown = `scenario.start_lmst + t`.
-- Radiation replay (toggle): map `solar_event.hourly` onto the EVA clock (the event peak a few hours into the EVA);
-  show the alert when the rate exceeds `alert.threshold`. Default (toggle off): constant `reference.value`.
+- Radiation replay (**Solar event replay** checkbox in the 3D simulation panel): `solar_event.hourly` is mapped onto
+  the EVA clock so the peak lands 90 min after the crew leaves, and the RADIATION card follows it (126 → 8025 →
+  2397 µGy/day), firing the alert above `alert.threshold`. Toggle off (the default): hourly RAD climatology for the
+  simulated day and hour. The card footer always says the replay is a historical observation, not a prediction.
 
 ## Drawing the amber return ring
 In the terrain fragment shader, sample `return_time` (WebGL gives the byte normalized to 0–1):

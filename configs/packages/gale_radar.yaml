@@ -40,10 +40,47 @@ environment:
   rad_alert_factor: 3             # assumption: illustrative alert when the rate exceeds N x reference
   solar_event_date: "2024-05-20"  # historical scenario (strong solar particle event seen by RAD)
 
-# Short science objective per stop, shown in the "Next stop" card. TO DO (team, role 6): one or two sentences
-# + a source for each stop. Empty -> the viewer shows "Objective: pending". Example:
-#   "Pahrump Hills": {text: "...", source: "https://..."}
-science_notes: {}
+# Short science objective per stop, shown in the stop pop-up. One or two sentences + a NASA source each.
+# Empty -> the viewer shows "Objective: pending". Every source URL was checked to resolve (HTTP 200).
+science_notes:
+  "Pahrump Hills":
+    text: "First outcrop of the Murray formation at the base of Mount Sharp: fine-grained mudstone laid down on the floor of an ancient lake. Curiosity's 2014-2015 walkabout campaign drilled its first three holes into the mountain's lowest layers here."
+    source: "https://mars.nasa.gov/resources/8744/key-locations-studied-at-pahrump-hills-on-mars"
+  "Marias Pass":
+    text: "Contact between the older Murray mudstone and the younger Stimson sandstone above it. The Buckskin sample drilled here in 2015 held unusually high silica and tridymite, a mineral never before seen on Mars and normally formed at high temperatures."
+    source: "https://science.nasa.gov/resource/details-on-silica-rich-elk-target-near-marias-pass/"
+  "Bagnold Dunes":
+    text: "The first active sand dunes studied up close anywhere other than Earth. Curiosity measured how Martian wind sorts and moves dark basaltic sand; this dune field migrates about 1 m per Earth year."
+    source: "https://science.nasa.gov/resource/slip-face-on-downwind-side-of-namib-sand-dune-on-mars-2/"
+  "Murray Buttes":
+    text: "Buttes and mesas that are eroded remnants of ancient wind-blown dunes, later cemented into Stimson sandstone. Their angled cross-bedding records the direction of the winds that piled up the original sand."
+    source: "https://science.nasa.gov/resource/farewell-to-murray-buttes-image-3/"
+  "Bagnold Dunes South":
+    text: "Second phase of the dune campaign, about one Mars year after the first. Revisiting the same dune field in a different season tests how wind activity changes through the Martian year."
+    source: "https://science.nasa.gov/blog/recap-of-the-bagnold-dune-investigation/"
+  "Vera Rubin Ridge":
+    text: "A ridge that resists erosion better than the bedrock around it, spotted from orbit by the CRISM spectrometer for its hematite, an iron oxide that forms in the presence of water. On the ground the signal turned out to be patchy."
+    source: "https://science.nasa.gov/resource/erosion-effects-on-vera-rubin-ridge-mars/"
+  "Top of Vera Rubin Ridge":
+    text: "The crest of the ridge, where the layer sequence of lower Mount Sharp is exposed in a single view, from the Murray mudstone below up to the rock that caps the ridge."
+    source: "https://science.nasa.gov/resource/looking-up-at-layers-of-vera-rubin-ridge-on-sol-1790/"
+  "Hematite Hotspot":
+    text: "The patch where the orbital hematite signal is strongest. Curiosity's science-filter imaging confirmed hematite in the rock here, a record of iron chemistry driven by water."
+    source: "https://mars.nasa.gov/resources/21368/science-filters-study-of-martian-rock-sees-hematite/"
+  "Bagnold Dunes West End":
+    text: "Western end of the same dune field, off the modelled route. Kept as context for the scale and shape of the Bagnold dunes."
+    source: "https://science.nasa.gov/mission/msl-curiosity/"
+
+# Unsupervised terrain classes (src/marswalk/terrain_classes.py). k-means groups every routing cell
+# into terrain types from the DEM and the HiRISE mosaic. It is given NO labels and never sees
+# Curiosity's traverse, so the traverse stays available as an independent check. It is a descriptive
+# map layer only: it does NOT score traversability and does NOT influence the route.
+#   python scripts/train_terrain_classes.py configs/packages/gale_radar.yaml
+terrain_classes:
+  enabled: true
+  model: models/terrain_classes.json
+  k:                           # empty -> smallest k within 1% of the best silhouette (swept 3-8)
+  smooth_cells: 9              # majority filter window, for display only; 1 = raw labels
 
 validation:
   corridor_m: 50               # share of the modelled route within N m of Curiosity's track

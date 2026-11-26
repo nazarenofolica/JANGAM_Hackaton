@@ -5,4 +5,5 @@ tifffile>=2024.1
 pillow>=10.0
 scipy>=1.11
 pandas>=2.0
+scikit-learn>=1.4   # only to fit the terrain classes (scripts/train_terrain_classes.py)
 pytest>=8.0

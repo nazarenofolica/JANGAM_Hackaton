@@ -20,7 +20,7 @@ import yaml
 from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 
-from . import environment, package, stops as stops_mod, terrain
+from . import environment, package, stops as stops_mod, terrain, terrain_classes
 from .geo import Grid
 from .route import RouteGraph
 
@@ -64,6 +64,34 @@ def build(config_path: Path) -> Path:
     g4, elev4, slope4 = terrain.routing_grid(dem, slope2, g2, T["routing_block"])
     elev_enc = package.write_u16_bin(out / "terrain/elevation_4m.u16", elev4)
     log(f"routing grid: {g4.width} x {g4.height} cells of {g4.px_x_m:.2f} x {g4.px_y_m:.2f} m")
+
+    # ------------------------------------------------------------------ terrain classes (optional)
+    # Descriptive map layer only: unsupervised k-means over terrain descriptors. It does NOT feed the
+    # route engine. Fit it with `python scripts/train_terrain_classes.py <config>`.
+    TC = cfg.get("terrain_classes") or {}
+    tc_info = None
+    if TC.get("enabled"):
+        model_path = ROOT / TC["model"]
+        if not model_path.exists():
+            raise SystemExit(f"terrain_classes.enabled is true but {TC['model']} is missing "
+                             f"- run: python scripts/train_terrain_classes.py {config_path}")
+        tc_model = terrain_classes.load_model(model_path)
+        energy2, aniso2 = terrain_classes.ripple_texture(hir.astype(np.float32))
+        blk = T["routing_block"]
+        labels4 = terrain_classes.assign(tc_model, terrain_classes.feature_stack(
+            elev4, slope4,
+            terrain.aggregate(hir.astype(np.float32), blk, "mean"),
+            terrain.aggregate(energy2, blk, "mean"),
+            terrain.aggregate(aniso2, blk, "mean")))
+        smooth = int(TC.get("smooth_cells", 5))
+        labels4 = terrain_classes.smooth_classes(labels4, len(tc_model["classes"]), smooth)
+        package.write_u8_png(out / "terrain/terrain_classes_4m.png", labels4)
+        tc_info = {"model": TC["model"], "classes": tc_model["classes"],
+                   "k": len(tc_model["classes"]),
+                   "silhouette": tc_model.get("metrics", {}).get("silhouette")}
+        log(f"terrain classes: k={tc_info['k']}, silhouette {tc_info['silhouette']}, "
+            f"shares {[c['area_share'] for c in tc_model['classes']]}")
+
     graph = RouteGraph(elev4, slope4, g4.px_x_m, g4.px_y_m, thr, S["base_speed_kmh"])
 
     # ------------------------------------------------------------------ stops
@@ -253,6 +281,17 @@ def build(config_path: Path) -> Path:
                             "encoding": "uint8, minutes = 2 x value; 255 = not reachable under the slope limit",
                             "units": "min", "source": "derived (route engine)",
                             "derivation": "Dijkstra on the reverse graph from the pickup point; same speed model and slope limit as the route"},
+            **({"terrain_classes": {
+                "file": "terrain/terrain_classes_4m.png", "grid": "routing_4m",
+                "encoding": f"uint8 CLASS INDEX 0-{tc_info['k'] - 1} (categorical: sample with NEAREST, "
+                            "never interpolate - a blend of class 1 and 3 reads as class 2)",
+                "units": "class", "source": "derived from the HiRISE DEM and mosaic only",
+                "derivation": f"unsupervised k-means, k={tc_info['k']}, silhouette {tc_info['silhouette']}, "
+                              "on slope, roughness, curvature, brightness, their local variation and "
+                              "Gabor ripple energy/anisotropy. No labels; Curiosity's traverse is NOT an input. "
+                              f"A {TC.get('smooth_cells', 5)}-cell majority filter removes speckle for display",
+                "classes": tc_info["classes"]}}
+               if tc_info else {}),
         },
         "files": {"route": "route/route.json", "curiosity_track": "route/curiosity_track.json",
                   "stops": "science/stops.json", "radiation": "environment/radiation.json",
@@ -265,6 +304,9 @@ def build(config_path: Path) -> Path:
             "Astronaut position in the viewer is simulated along the modelled route (in a real EVA it would come from inertial/visual odometry).",
             f"Radiation alert at {E['rad_alert_factor']} x the reference rate is illustrative.",
             f"Scout robot: drives the modelled route ahead of the crew at {S.get('robot_speed_kmh', 1.0)} km/h, assumed for known terrain (Curiosity's top speed is about 0.15 km/h).",
+            *([f"Terrain classes are unsupervised: k-means groups the ground into {tc_info['k']} types from "
+               "orbital data alone. The class names are our reading of each group's descriptor profile, "
+               "not a geological identification, and the classes do not influence the route."] if tc_info else []),
         ],
         "warnings": [
             "All environmental data are historical observations, not live or forecast values.",
@@ -272,6 +314,9 @@ def build(config_path: Path) -> Path:
             "Slope is computed from a 2 m DEM; obstacles smaller than ~4-6 m (single rocks) are not resolved.",
             "HiRISE brightness is NOT used to detect sand: tested on the Bagnold Dunes stops, it does not separate sand from rock.",
             "Curiosity's track is a rover reference, not proof of human traversability.",
+            *(["Terrain classes are a description, not a traversability score. The silhouette is low "
+               f"({tc_info['silhouette']}): the ground is closer to a continuum than to sharply separated "
+               "types, so the boundaries between classes are soft."] if tc_info else []),
         ],
         "sources": [
             {"data": "HiRISE DEM Gale_DEM_SMG_1m, HiRISE and CTX mosaics", "provider": "NASA JPL Mars Trek", "downloaded": "2026-11-14"},

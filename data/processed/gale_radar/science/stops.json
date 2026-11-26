@@ -15,8 +15,8 @@
   "dist_m": 0.0,
   "dwell_min": 0,
   "curiosity_sol_nearby": 751,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "First outcrop of the Murray formation at the base of Mount Sharp: fine-grained mudstone laid down on the floor of an ancient lake. Curiosity's 2014-2015 walkabout campaign drilled its first three holes into the mountain's lowest layers here.",
+  "science_source": "https://mars.nasa.gov/resources/8744/key-locations-studied-at-pahrump-hills-on-mars",
   "photos": [
    {
     "file": "photos/pahrump_hills/NLB_464174717EDR_F0420852NCAM00281M_.jpg",
@@ -73,8 +73,8 @@
   "depart_t_min": 33.48,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 981,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "Contact between the older Murray mudstone and the younger Stimson sandstone above it. The Buckskin sample drilled here in 2015 held unusually high silica and tridymite, a mineral never before seen on Mars and normally formed at high temperatures.",
+  "science_source": "https://science.nasa.gov/resource/details-on-silica-rich-elk-target-near-marias-pass/",
   "photos": [
    {
     "file": "photos/marias_pass/NLB_484578752EDR_F0471452NCAM07753M_.jpg",
@@ -131,8 +131,8 @@
   "depart_t_min": 75.94,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 1174,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "The first active sand dunes studied up close anywhere other than Earth. Curiosity measured how Martian wind sorts and moves dark basaltic sand; this dune field migrates about 1 m per Earth year.",
+  "science_source": "https://science.nasa.gov/resource/slip-face-on-downwind-side-of-namib-sand-dune-on-mars-2/",
   "photos": [
    {
     "file": "photos/bagnold_dunes/NLB_501719336EDR_F0511102NCAM00257M_.jpg",
@@ -189,8 +189,8 @@
   "depart_t_min": 132.86,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 1454,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "Buttes and mesas that are eroded remnants of ancient wind-blown dunes, later cemented into Stimson sandstone. Their angled cross-bedding records the direction of the winds that piled up the original sand.",
+  "science_source": "https://science.nasa.gov/resource/farewell-to-murray-buttes-image-3/",
   "photos": [
    {
     "file": "photos/murray_buttes/NLB_526586467EDR_F0572582NCAM00298M_.jpg",
@@ -247,8 +247,8 @@
   "depart_t_min": 184.09,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 1601,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "Second phase of the dune campaign, about one Mars year after the first. Revisiting the same dune field in a different season tests how wind activity changes through the Martian year.",
+  "science_source": "https://science.nasa.gov/blog/recap-of-the-bagnold-dune-investigation/",
   "photos": [
    {
     "file": "photos/bagnold_dunes_south/NLB_539621513EDR_F0603162NCAM00260M_.jpg",
@@ -305,8 +305,8 @@
   "depart_t_min": 233.16,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 1741,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "A ridge that resists erosion better than the bedrock around it, spotted from orbit by the CRISM spectrometer for its hematite, an iron oxide that forms in the presence of water. On the ground the signal turned out to be patchy.",
+  "science_source": "https://science.nasa.gov/resource/erosion-effects-on-vera-rubin-ridge-mars/",
   "photos": [
    {
     "file": "photos/vera_rubin_ridge/NLB_552050953EDR_F0641626NCAM07753M_.jpg",
@@ -363,8 +363,8 @@
   "depart_t_min": 266.37,
   "dwell_min": 20.0,
   "curiosity_sol_nearby": 1809,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "The crest of the ridge, where the layer sequence of lower Mount Sharp is exposed in a single view, from the Murray mudstone below up to the rock that caps the ridge.",
+  "science_source": "https://science.nasa.gov/resource/looking-up-at-layers-of-vera-rubin-ridge-on-sol-1790/",
   "photos": [
    {
     "file": "photos/top_of_vera_rubin_ridge/NLB_558096844EDR_F0653308NCAM00250M_.jpg",
@@ -420,8 +420,8 @@
   "dist_m": 5336.6,
   "dwell_min": 0,
   "curiosity_sol_nearby": 2004,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "The patch where the orbital hematite signal is strongest. Curiosity's science-filter imaging confirmed hematite in the rock here, a record of iron chemistry driven by water.",
+  "science_source": "https://mars.nasa.gov/resources/21368/science-filters-study-of-martian-rock-sees-hematite/",
   "photos": [
    {
     "file": "photos/hematite_hotspot/NLB_575404743EDR_F0690408NCAM00273M_.jpg",
@@ -475,8 +475,8 @@
   "snap_offset_m": null,
   "dwell_min": 0,
   "curiosity_sol_nearby": 1353,
-  "science_note": "",
-  "science_source": "",
+  "science_note": "Western end of the same dune field, off the modelled route. Kept as context for the scale and shape of the Bagnold dunes.",
+  "science_source": "https://science.nasa.gov/mission/msl-curiosity/",
   "photos": [
    {
     "file": "photos/bagnold_dunes_west_end/NLB_517605808EDR_F0542202NCAM00284M_.jpg",

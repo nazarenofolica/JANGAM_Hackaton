@@ -2,7 +2,7 @@
  "schema_version": "radar-1.0",
  "id": "gale_radar",
  "name": "Marswalk Radar — Gale Crater: Pahrump Hills to Hematite Hotspot",
- "generated_utc": "2026-11-15T21:07:29Z",
+ "generated_utc": "2026-11-26T04:52:28Z",
  "crs": {
   "body": "Mars",
   "model": "sphere r = 3389.5 km",
@@ -108,6 +108,66 @@
    "units": "min",
    "source": "derived (route engine)",
    "derivation": "Dijkstra on the reverse graph from the pickup point; same speed model and slope limit as the route"
+  },
+  "terrain_classes": {
+   "file": "terrain/terrain_classes_4m.png",
+   "grid": "routing_4m",
+   "encoding": "uint8 CLASS INDEX 0-4 (categorical: sample with NEAREST, never interpolate - a blend of class 1 and 3 reads as class 2)",
+   "units": "class",
+   "source": "derived from the HiRISE DEM and mosaic only",
+   "derivation": "unsupervised k-means, k=5, silhouette 0.168, on slope, roughness, curvature, brightness, their local variation and Gabor ripple energy/anisotropy. No labels; Curiosity's traverse is NOT an input. A 9-cell majority filter removes speckle for display",
+   "classes": [
+    {
+     "id": 0,
+     "color": "#7E8CE0",
+     "reading": "bright + smooth",
+     "area_share": 0.3619,
+     "share_near_dune_stops": 0.2035,
+     "share_near_rock_stops": 0.3252,
+     "share_on_curiosity_track": 0.4352,
+     "rover_preference": 1.202
+    },
+    {
+     "id": 1,
+     "color": "#D9B36B",
+     "reading": "dark + featureless",
+     "area_share": 0.2839,
+     "share_near_dune_stops": 0.2289,
+     "share_near_rock_stops": 0.1607,
+     "share_on_curiosity_track": 0.1809,
+     "rover_preference": 0.637
+    },
+    {
+     "id": 2,
+     "color": "#6FBFA8",
+     "reading": "patterned + mottled",
+     "area_share": 0.2205,
+     "share_near_dune_stops": 0.4709,
+     "share_near_rock_stops": 0.2293,
+     "share_on_curiosity_track": 0.2414,
+     "rover_preference": 1.095
+    },
+    {
+     "id": 3,
+     "color": "#C38FD9",
+     "reading": "rough + steep",
+     "area_share": 0.0991,
+     "share_near_dune_stops": 0.071,
+     "share_near_rock_stops": 0.1913,
+     "share_on_curiosity_track": 0.1122,
+     "rover_preference": 1.133
+    },
+    {
+     "id": 4,
+     "color": "#8FA3B8",
+     "reading": "concave + broken",
+     "area_share": 0.0346,
+     "share_near_dune_stops": 0.0258,
+     "share_near_rock_stops": 0.0935,
+     "share_on_curiosity_track": 0.0303,
+     "rover_preference": 0.876
+    }
+   ]
   }
  },
  "files": {
@@ -142,14 +202,16 @@
   "20 min at each science stop; EVA budget 6.0 h; crew of 2; pressurized rover pickup at Hematite Hotspot.",
   "Astronaut position in the viewer is simulated along the modelled route (in a real EVA it would come from inertial/visual odometry).",
   "Radiation alert at 3 x the reference rate is illustrative.",
-  "Scout robot: drives the modelled route ahead of the crew at 1.0 km/h, assumed for known terrain (Curiosity's top speed is about 0.15 km/h)."
+  "Scout robot: drives the modelled route ahead of the crew at 1.0 km/h, assumed for known terrain (Curiosity's top speed is about 0.15 km/h).",
+  "Terrain classes are unsupervised: k-means groups the ground into 5 types from orbital data alone. The class names are our reading of each group's descriptor profile, not a geological identification, and the classes do not influence the route."
  ],
  "warnings": [
   "All environmental data are historical observations, not live or forecast values.",
   "RAD values are absorbed dose rates measured by the rover, not human dose (no mSv conversion).",
   "Slope is computed from a 2 m DEM; obstacles smaller than ~4-6 m (single rocks) are not resolved.",
   "HiRISE brightness is NOT used to detect sand: tested on the Bagnold Dunes stops, it does not separate sand from rock.",
-  "Curiosity's track is a rover reference, not proof of human traversability."
+  "Curiosity's track is a rover reference, not proof of human traversability.",
+  "Terrain classes are a description, not a traversability score. The silhouette is low (0.168): the ground is closer to a continuum than to sharply separated types, so the boundaries between classes are soft."
  ],
  "sources": [
   {
