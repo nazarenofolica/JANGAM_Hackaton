@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marswalk Radar — EDA y Machine Learning</title>
+<style>
+:root{
+  --bg:#0B0F14; --panel:#111821; --panel2:#16202B; --line:#243242;
+  --text:#E6EDF3; --muted:#8C9BAB; --hazard:#FF3B30; --route:#34C759;
+  --next:#00E5FF; --visited:#B388FF; --ring:#FFB300; --robot:#4DA3FF;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Roboto Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans)}
+#deck{height:100%;overflow:hidden;position:relative}
+.slide{position:absolute;inset:0;padding:42px 60px 70px;overflow-y:auto;display:none;animation:in .22s ease}
+.slide.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:40px;margin:0 0 6px;letter-spacing:-.5px}
+h2{font-size:26px;margin:0 0 4px;letter-spacing:-.2px}
+h3{font-size:12px;margin:22px 0 8px;letter-spacing:.12em;text-transform:uppercase;color:var(--next)}
+p{margin:8px 0;max-width:95ch}
+.sub{color:var(--muted);font-size:15px;margin:0 0 18px}
+.tag{display:inline-block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid var(--ring);color:var(--ring);border-radius:4px;padding:3px 9px;margin-bottom:14px}
+.tag.g{border-color:var(--route);color:var(--route)}
+.tag.c{border-color:var(--next);color:var(--next)}
+.tag.r{border-color:var(--hazard);color:var(--hazard)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi .v{font:600 27px/1.1 var(--mono);color:var(--text)}
+.kpi .v small{font-size:13px;color:var(--muted);font-weight:400}
+.kpi .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.kpi.hi .v{color:var(--next)}
+.kpi.warn .v{color:var(--ring)}
+.kpi.bad .v{color:var(--hazard)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+code{font-family:var(--mono);font-size:.92em;background:var(--panel2);padding:1px 5px;border-radius:3px}
+pre{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:6px;padding:10px 12px;overflow-x:auto;margin:8px 0}
+ul{margin:8px 0;padding-left:20px}li{margin:5px 0}
+.note{border-left:3px solid var(--ring);background:rgba(255,179,0,.06);padding:9px 14px;border-radius:0 6px 6px 0;margin:12px 0}
+.note.bad{border-color:var(--hazard);background:rgba(255,59,48,.06)}
+.note.ok{border-color:var(--route);background:rgba(52,199,89,.06)}
+.note b{color:var(--text)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+figure{margin:10px 0}
+figcaption{font-size:11.5px;color:var(--muted);margin-top:5px}
+img.shot{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block}
+nav{position:fixed;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:14px;
+  padding:0 18px;background:rgba(11,15,20,.94);border-top:1px solid var(--line);backdrop-filter:blur(6px)}
+nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;
+  padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}
+nav button:hover{border-color:var(--next)}
+#dots{display:flex;gap:5px;flex:1;flex-wrap:wrap}
+#dots i{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer;display:block}
+#dots i.on{background:var(--next)}
+#count{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.axis{stroke:var(--line);stroke-width:1}
+.gl{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4;opacity:.7}
+.lbl{fill:var(--muted);font:10.5px var(--mono)}
+.lbl.t{fill:var(--text)}
+svg{display:block;max-width:100%}
+@media (max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}.slide{padding:26px 22px 70px}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<div id="deck"></div>
+<nav>
+  <button id="prev">‹ Anterior</button>
+  <button id="next">Siguiente ›</button>
+  <div id="dots"></div>
+  <span id="count"></span>
+</nav>
+
+<script id="eda" type="application/json">{"slope_hist":[81695,227658,346191,435177,501375,503765,420262,323694,239911,170605,121564,89869,68594,54559,44137,35948,29904,24677,20594,17432,14850,12612,10668,9161,7905,6463,5692,4651,3962,3151,2770,2132,1849,1431,1073,821,698,542,403,325,259,209,160,134,81],"slope":{"median":5.65,"mean":6.67,"p95":15.77,"max":59.2,"over20_pct":2.4},"elev":{"min":-4485.2,"max":-4028.5,"range":456.7},"elev_hist":[221392,361856,205616,150437,143887,154734,201648,140890,122122,125326,114934,110911,126139,117669,112337,103585,131904,137892,107520,85404,80127,71412,55373,42144,44273,68419,70116,61589,45867,58113,85938,44704,33281,31199,20676,17523,16586,15157,10319,818],"elev_bins":[-4485.2,-4473.8,-4462.4,-4451.0,-4439.6,-4428.1,-4416.7,-4405.3,-4393.9,-4382.5,-4371.0,-4359.6,-4348.2,-4336.8,-4325.4,-4314.0,-4302.5,-4291.1,-4279.7,-4268.3,-4256.9,-4245.4,-4234.0,-4222.6,-4211.2,-4199.8,-4188.4,-4176.9,-4165.5,-4154.1,-4142.7,-4131.3,-4119.8,-4108.4,-4097.0,-4085.6,-4074.2,-4062.8,-4051.3,-4039.9,-4028.5],"grid":{"px2m":[1479,2603],"cells4m":[740,1302],"area_km2":15.35,"w_m":2948,"h_m":5206},"traverse":{"points":587,"sol_min":671,"sol_max":2929,"length_m":13291,"median_step_m":19.6,"max_step_m":94.8},"rad":{"annual":{"2012":141.9,"2013":206.9,"2014":204.8,"2015":212.9,"2016":251.9,"2017":278.5,"2018":297.5,"2019":307.7,"2020":312.9,"2021":294.3,"2022":249.4,"2023":191.0,"2024":161.1,"2025":156.6,"2026":174.1},"monthly":[{"month":"2021-12","value":285.8},{"month":"2022-01","value":284.5},{"month":"2022-02","value":289.1},{"month":"2022-03","value":290.1},{"month":"2022-04","value":282.8},{"month":"2022-05","value":259.3},{"month":"2022-06","value":255.2},{"month":"2022-07","value":243.1},{"month":"2022-08","value":215.1},{"month":"2022-09","value":231.9},{"month":"2022-10","value":233.3},{"month":"2022-11","value":241.6},{"month":"2022-12","value":226.3},{"month":"2023-01","value":218.6},{"month":"2023-02","value":208.1},{"month":"2023-03","value":193.6},{"month":"2023-04","value":201.0},{"month":"2023-05","value":201.5},{"month":"2023-06","value":197.3},{"month":"2023-07","value":200.9},{"month":"2023-08","value":181.0},{"month":"2023-09","value":178.3},{"month":"2023-10","value":175.5},{"month":"2023-11","value":173.2},{"month":"2023-12","value":170.4},{"month":"2024-01","value":170.8},{"month":"2024-02","value":165.2},{"month":"2024-03","value":163.8},{"month":"2024-04","value":164.7},{"month":"2024-05","value":160.9},{"month":"2024-06","value":157.8},{"month":"2024-07","value":166.9},{"month":"2024-08","value":162.2},{"month":"2024-09","value":153.4},{"month":"2024-10","value":154.4},{"month":"2024-11","value":153.9},{"month":"2024-12","value":152.6},{"month":"2025-01","value":153.1},{"month":"2025-02","value":157.6},{"month":"2025-03","value":151.4},{"month":"2025-04","value":155.8},{"month":"2025-05","value":163.0},{"month":"2025-06","value":161.4},{"month":"2025-07","value":160.3},{"month":"2025-08","value":159.8},{"month":"2025-09","value":157.8},{"month":"2025-10","value":157.3},{"month":"2025-11","value":149.2},{"month":"2025-12","value":149.7},{"month":"2026-01","value":151.0},{"month":"2026-02","value":151.1},{"month":"2026-03","value":158.3},{"month":"2026-04","value":165.1},{"month":"2026-05","value":173.2},{"month":"2026-06","value":178.1},{"month":"2026-07","value":174.8},{"month":"2026-08","value":181.5},{"month":"2026-09","value":183.8},{"month":"2026-10","value":186.0},{"month":"2026-11","value":186.5}],"reference":{"value":185.6,"window_days":30,"from":"2026-10-11","to":"2026-11-10","label":"Measured by Curiosity RAD (median of the last 30 days with data)"},"alert":{"factor":3.0,"threshold":556.8,"label":"Illustrative alert (assumption): rate above 3 x reference"},"gaps":[{"from":"2012-08-18","to":"2013-03-22","days":215.7},{"from":"2013-11-05","to":"2013-11-14","days":9.3},{"from":"2013-12-10","to":"2013-12-17","days":7.1},{"from":"2015-09-21","to":"2015-09-29","days":8.2},{"from":"2018-09-19","to":"2018-10-18","days":29.5}],"quantity":"Absorbed dose rate in tissue-equivalent plastic (detector E), TOTAL_DOSE_E","units":"uGy/day","not":"Absorbed dose, NOT dose equivalent (mSv). Measured inside the rover's environment, not on a person.","illustrative_budget":{"value_uGy":46.4,"eva_hours":6.0,"label":"Illustrative EVA budget = reference rate x EVA duration. Not an estimated human dose: no suit, no body self-shielding, no quality factor."},"event":{"date":"2024-05-20","label":"Historical scenario: what RAD measured during the 2024-05-20 solar particle event. Not a prediction.","baseline_before":160.2,"peak_value":8377.9,"peak_time_utc":"2024-05-20 06:15","worst_eva_window":{"end_utc":"2024-05-20 11:25","hours":6.0,"dose_uGy":1076.3}},"event_hourly":[["05-18 00:00",128.8],["05-18 01:00",127.5],["05-18 02:00",127.1],["05-18 03:00",128.7],["05-18 04:00",128.0],["05-18 05:00",129.9],["05-18 06:00",133.0],["05-18 07:00",133.7],["05-18 08:00",132.4],["05-18 09:00",131.6],["05-18 10:00",129.7],["05-18 11:00",130.8],["05-18 12:00",129.3],["05-18 13:00",129.8],["05-18 14:00",128.7],["05-18 15:00",127.0],["05-18 16:00",127.5],["05-18 17:00",126.9],["05-18 18:00",126.7],["05-18 19:00",126.1],["05-18 20:00",131.0],["05-18 21:00",127.4],["05-18 22:00",126.4],["05-18 23:00",126.9],["05-19 00:00",127.8],["05-19 01:00",127.9],["05-19 02:00",129.8],["05-19 03:00",126.5],["05-19 04:00",128.5],["05-19 05:00",129.7],["05-19 06:00",129.5],["05-19 07:00",132.4],["05-19 08:00",131.7],["05-19 09:00",132.3],["05-19 10:00",133.8],["05-19 11:00",133.1],["05-19 12:00",133.2],["05-19 13:00",133.7],["05-19 14:00",132.7],["05-19 15:00",133.4],["05-19 16:00",131.6],["05-19 17:00",131.4],["05-19 18:00",133.0],["05-19 19:00",130.7],["05-19 20:00",132.4],["05-19 21:00",132.2],["05-19 22:00",134.3],["05-19 23:00",133.2],["05-20 00:00",134.5],["05-20 01:00",134.0],["05-20 02:00",134.0],["05-20 03:00",133.4],["05-20 04:00",134.4],["05-20 05:00",2044.1],["05-20 06:00",8025.4],["05-20 07:00",6073.8],["05-20 08:00",3855.0],["05-20 09:00",2423.2],["05-20 10:00",2290.8],["05-20 11:00",2366.7],["05-20 12:00",2111.9],["05-20 13:00",1705.4],["05-20 14:00",1402.1],["05-20 15:00",1209.8],["05-20 16:00",1129.8],["05-20 17:00",951.6],["05-20 18:00",871.5],["05-20 19:00",808.7],["05-20 20:00",757.5],["05-20 21:00",702.3],["05-20 22:00",649.6],["05-20 23:00",604.5],["05-21 00:00",550.1],["05-21 01:00",513.4],["05-21 02:00",479.7],["05-21 03:00",454.4],["05-21 04:00",433.3],["05-21 05:00",411.2],["05-21 06:00",397.2],["05-21 07:00",378.0],["05-21 08:00",364.9],["05-21 09:00",349.2],["05-21 10:00",332.0],["05-21 11:00",314.4],["05-21 12:00",301.2],["05-21 13:00",290.9],["05-21 14:00",273.0],["05-21 15:00",259.7],["05-21 16:00",248.0],["05-21 17:00",239.9],["05-21 18:00",232.3],["05-21 19:00",227.6],["05-21 20:00",217.0],["05-21 21:00",212.2],["05-21 22:00",205.8],["05-21 23:00",202.1],["05-22 00:00",201.3],["05-22 01:00",196.0],["05-22 02:00",187.4],["05-22 03:00",185.8],["05-22 04:00",180.6],["05-22 05:00",177.3],["05-22 06:00",176.4],["05-22 07:00",178.8],["05-22 08:00",178.6],["05-22 09:00",179.3],["05-22 10:00",178.7],["05-22 11:00",176.8],["05-22 12:00",176.4],["05-22 13:00",176.1],["05-22 14:00",172.3],["05-22 15:00",171.4],["05-22 16:00",166.6],["05-22 17:00",164.0],["05-22 18:00",163.7],["05-22 19:00",162.1],["05-22 20:00",161.7],["05-22 21:00",159.9],["05-22 22:00",159.3],["05-22 23:00",158.0],["05-23 00:00",158.2],["05-23 01:00",156.4],["05-23 02:00",154.9],["05-23 03:00",152.9],["05-23 04:00",156.1],["05-23 05:00",154.7],["05-23 06:00",153.6],["05-23 07:00",154.4],["05-23 08:00",157.8],["05-23 09:00",161.0],["05-23 10:00",159.7],["05-23 11:00",159.4],["05-23 12:00",162.4],["05-23 13:00",162.1],["05-23 14:00",159.6],["05-23 15:00",160.1],["05-23 16:00",156.1],["05-23 17:00",157.4],["05-23 18:00",153.4],["05-23 19:00",154.5],["05-23 20:00",151.9],["05-23 21:00",151.6],["05-23 22:00",151.0],["05-23 23:00",152.5]],"rows_total":407817,"first":"2012-08-17","last":"2026-11-10 23:50","fill":0.0429},"wx":{"sols":[{"sol":1200,"date":"2015-12-22","hourly":[[0,-73.69,-77.42,881.29],[1,-74.54,-77.27,885.87],[2,-79.99,-80.52,889.35],[3,-75.92,-81.1,889.42],[4,-79.82,-83.34,886.36],[5,-83.17,-86.64,883.7],[6,-80.65,-83.96,888.54],[7,-68.24,-77.66,890.38],[8,-68.41,-65.09,888.69],[9,-61.13,-52.93,877.78],[10,-60.06,-37.16,868.87],[11,-48.25,-24.73,857.8],[12,-46.99,-22.45,853.11],[13,-37.81,-19.8,842.18],[14,-36.95,-20.29,839.63],[15,-35.84,-24.14,836.42],[16,-41.62,-30.64,835.15],[17,-53.41,-48.58,837.78],[18,-56.75,-55.82,842.13],[19,-64.14,-64.85,855.39],[20,-66.49,-68.55,861.08],[21,-68.91,-72.26,860.0],[22,-69.37,-72.51,865.97],[23,-73.71,-77.59,879.43]]},{"sol":1280,"date":"2016-03-13","hourly":[[0,-72.53,-77.58,790.45],[1,-76.89,-81.54,795.07],[2,-77.37,-82.17,793.55],[3,-77.88,-83.58,788.64],[4,-66.19,-82.68,787.3],[5,-82.85,-85.46,788.6],[6,-72.96,-76.12,794.81],[7,-67.77,-67.39,797.41],[8,-64.33,-42.46,794.32],[9,-50.43,-25.8,777.67],[10,-44.96,-22.86,771.88],[11,-44.6,-14.34,761.13],[12,-42.36,-11.84,757.14],[13,-37.35,-11.17,749.59],[14,-27.25,-15.37,744.34],[15,-30.57,-23.19,741.16],[16,-29.87,-28.41,740.05],[17,-40.39,-41.22,739.94],[18,-54.83,-57.6,746.34],[19,-58.96,-63.14,759.51],[20,-61.73,-68.0,761.69],[21,-68.84,-73.39,766.62],[22,-70.08,-75.86,773.59],[23,-70.33,-74.71,782.55]]},{"sol":1360,"date":"2016-06-03","hourly":[[0,-61.78,-66.18,757.29],[1,-67.4,-71.44,758.62],[2,-70.71,-72.33,761.21],[3,-70.23,-72.57,766.24],[4,-72.44,-74.71,767.11],[5,-74.16,-76.3,767.84],[6,-69.01,-71.38,772.24],[7,-55.48,-47.88,785.73],[8,-43.41,-33.68,769.2],[9,-43.03,-26.23,757.38],[10,-33.72,-17.04,742.3],[11,-30.79,-8.1,727.47],[12,-27.17,-5.87,720.62],[13,-21.34,-4.36,705.02],[14,-21.14,-5.74,699.92],[15,-19.3,-10.24,692.75],[16,-23.64,-20.11,689.89],[17,-35.71,-33.17,693.16],[18,-42.93,-44.48,706.8],[19,-50.58,-52.89,739.12],[20,-50.6,-55.29,737.88],[21,-50.96,-58.95,734.81],[22,-59.93,-62.86,745.02],[23,-60.83,-65.32,754.54]]},{"sol":1440,"date":"2016-08-24","hourly":[[0,-59.37,-66.25,851.24],[1,-62.63,-68.21,852.81],[2,-63.08,-68.87,854.27],[3,-67.31,-71.06,851.6],[4,-64.43,-71.93,849.41],[5,-66.46,-72.53,855.1],[6,-60.76,-64.66,864.23],[7,-55.0,-56.46,863.41],[8,-43.9,-34.68,852.67],[9,-35.48,-15.73,838.23],[10,-26.3,-2.75,827.73],[11,-15.59,6.59,810.09],[12,-18.08,8.19,805.18],[13,-5.35,10.61,794.59],[14,-1.35,7.3,786.83],[15,-1.54,-0.83,780.29],[16,-15.61,-12.65,776.81],[17,-29.96,-31.01,783.65],[18,-34.59,-36.04,798.02],[19,-35.56,-40.07,814.71],[20,-45.75,-47.83,825.75],[21,-45.37,-50.74,834.75],[22,-52.63,-59.03,843.75],[23,-56.77,-62.45,851.75]]},{"sol":1520,"date":"2016-11-15","hourly":[[0,-57.85,-64.86,923.43],[1,-62.22,-67.61,925.67],[2,-62.69,-69.6,928.77],[3,-65.79,-73.65,933.67],[4,-65.54,-75.87,935.15],[5,-71.56,-75.51,940.35],[6,-68.16,-71.71,945.21],[7,-61.57,-66.98,944.87],[8,-47.99,-47.09,938.67],[9,-36.33,-17.43,927.18],[10,-36.36,-10.81,921.52],[11,-28.13,1.25,909.22],[12,-20.28,8.86,894.79],[13,-21.71,11.86,876.0],[14,-19.06,10.19,864.94],[15,-18.37,2.58,856.72],[16,-20.56,-3.39,850.85],[17,-22.15,-18.23,850.21],[18,-37.59,-32.11,856.27],[19,-44.9,-43.62,876.8],[20,-47.77,-51.53,891.4],[21,-50.7,-57.33,906.81],[22,-53.0,-61.25,911.05],[23,-56.94,-61.81,918.86]]},{"sol":1600,"date":"2017-02-05","hourly":[[0,-56.86,-64.6,867.7],[1,-61.14,-67.97,874.26],[2,-62.43,-69.96,875.51],[3,-61.72,-69.09,878.34],[4,-67.55,-73.52,882.66],[5,-66.99,-73.14,882.22],[6,-68.91,-75.56,886.24],[7,-64.37,-70.84,897.72],[8,-52.3,-56.4,896.42],[9,-50.09,-36.54,882.81],[10,-45.64,-27.08,874.79],[11,-41.77,-12.04,861.21],[12,-33.93,2.45,839.19],[13,-26.66,6.85,825.11],[14,-15.4,8.13,817.9],[15,-18.65,6.96,807.22],[16,-13.9,-4.6,796.39],[17,-13.78,-11.27,793.58],[18,-27.8,-25.52,791.25],[19,-41.18,-43.12,814.2],[20,-37.18,-44.98,823.98],[21,-45.03,-55.02,833.25],[22,-50.23,-59.18,846.37],[23,-53.07,-61.75,855.63]]},{"sol":1680,"date":"2017-04-28","hourly":[[0,-59.82,-72.45,854.68],[1,-63.16,-74.45,857.1],[2,-66.24,-75.78,857.68],[3,-67.28,-78.68,860.45],[4,-68.14,null,860.08],[5,-72.04,null,856.05],[6,-72.89,null,855.36],[7,-74.52,null,858.66],[8,-66.68,null,870.24],[9,-52.06,-44.34,862.27],[10,-45.24,-32.67,852.43],[11,-39.18,-14.9,835.95],[12,-29.8,-1.71,822.95],[13,-23.41,1.9,817.45],[14,-18.62,2.28,806.94],[15,-19.84,-3.75,795.5],[16,-20.22,-7.89,792.0],[17,-14.27,-17.16,787.87],[18,-33.81,-30.54,789.63],[19,-44.57,-44.05,797.78],[20,-49.27,-53.41,824.01],[21,-52.65,-60.88,838.23],[22,-52.49,-62.69,837.6],[23,-55.58,-64.98,843.48]]},{"sol":1760,"date":"2017-07-19","hourly":[[0,-67.71,-73.69,881.87],[1,-66.85,-78.01,891.54],[2,-67.51,-78.36,891.88],[3,-69.84,-79.88,891.52],[4,-72.22,-81.3,890.88],[5,-76.83,-82.49,891.32],[6,-76.5,-83.86,891.92],[7,-64.83,-74.64,902.59],[8,-66.37,-66.09,904.12],[9,-61.52,-47.38,900.6],[10,-53.05,-31.24,884.69],[11,-49.24,-15.02,869.68],[12,-33.42,-4.17,858.22],[13,-29.2,-2.79,851.94],[14,-30.39,-5.05,843.04],[15,-30.75,-7.83,837.44],[16,-28.23,-15.1,830.96],[17,-33.74,-27.98,829.36],[18,-47.36,-41.39,833.1],[19,-57.66,-58.96,853.38],[20,-60.61,-64.56,868.75],[21,-61.98,-67.92,874.39],[22,-63.3,-70.62,873.8],[23,-71.41,-71.79,875.84]]}],"window":{"start":"10:00","end":"16:00","hours":6.0},"wind":"not available in these sols (almost no valid samples)","label":"Historical REMS observations at Gale Crater (not current weather, not a forecast)"},"route":{"summary":{"distance_m":5336.6,"straight_line_m":3691.1,"walking_time_min":162.5,"dwell_time_min":120.0,"eva_total_min":282.5,"eva_budget_min":360.0,"fits_eva_budget":true,"min_return_margin_min":77.5,"elevation_gain_m":346.1,"elevation_loss_m":30.7,"start_elevation_m":-4462.2,"end_elevation_m":-4146.8,"max_slope_deg":19.1,"slope_bands_share_of_distance":{"0-5":0.204,"5-10":0.547,"10-15":0.163,"15-20":0.085}},"validation":{"path_check":{"blocked_cells_on_path":0,"corner_cuts":0,"ok":true},"curiosity_corridor_m":50.0,"share_within_corridor":0.574,"mean_distance_to_curiosity_m":80.0,"curiosity_driven_m_same_endpoints":9302.3,"note":"Curiosity's track is a historical rover reference, not proof of human traversability."},"n_points":1104,"profile":[[0,-4462.2,4.5],[59,-4460.3,14.4],[124,-4454.1,2.2],[187,-4452.8,5.3],[251,-4452.9,3.6],[312,-4459.0,4.0],[378,-4459.8,5.3],[444,-4459.6,7.0],[498,-4456.5,5.5],[558,-4447.5,11.4],[624,-4445.2,1.5],[677,-4442.4,6.4],[725,-4437.5,6.8],[781,-4434.0,3.9],[839,-4432.5,9.0],[898,-4431.4,7.0],[961,-4429.6,6.2],[1017,-4429.8,5.6],[1083,-4429.0,3.1],[1138,-4428.2,4.9],[1197,-4426.7,6.0],[1260,-4425.7,5.5],[1306,-4424.3,3.3],[1354,-4420.0,7.7],[1402,-4415.8,6.0],[1458,-4415.2,3.9],[1526,-4411.8,10.2],[1593,-4406.1,3.9],[1661,-4404.1,14.0],[1717,-4398.7,5.0],[1769,-4396.7,7.2],[1826,-4398.6,7.1],[1889,-4398.4,6.9],[1955,-4397.9,8.4],[2013,-4396.4,12.9],[2079,-4397.5,4.1],[2147,-4392.7,7.4],[2213,-4387.0,15.9],[2274,-4384.6,5.3],[2340,-4383.9,4.1],[2393,-4383.6,11.4],[2444,-4383.6,11.3],[2504,-4382.0,10.3],[2568,-4380.9,5.1],[2627,-4379.8,9.2],[2685,-4375.5,6.0],[2739,-4372.3,8.2],[2792,-4368.8,4.6],[2845,-4364.7,5.7],[2898,-4360.7,7.4],[2946,-4359.5,3.6],[2999,-4356.1,7.5],[3054,-4353.3,10.0],[3106,-4351.1,6.0],[3169,-4347.6,5.6],[3226,-4344.3,5.9],[3274,-4340.9,6.8],[3322,-4337.1,7.7],[3370,-4334.0,5.3],[3424,-4330.6,4.4],[3472,-4326.8,5.8],[3520,-4322.1,6.6],[3568,-4318.2,6.3],[3631,-4312.6,9.2],[3691,-4306.6,4.6],[3759,-4303.2,2.9],[3827,-4298.7,4.0],[3894,-4294.4,4.8],[3962,-4290.3,3.4],[4030,-4287.3,3.0],[4098,-4284.0,4.3],[4165,-4278.1,6.6],[4233,-4270.1,8.3],[4299,-4261.3,8.3],[4360,-4253.8,9.3],[4411,-4247.6,7.5],[4471,-4240.3,8.6],[4523,-4234.0,11.1],[4586,-4226.2,8.3],[4642,-4219.7,11.1],[4710,-4208.1,15.4],[4771,-4198.7,18.1],[4832,-4193.4,11.2],[4885,-4184.2,7.2],[4938,-4180.3,8.6],[4998,-4179.4,10.0],[5046,-4181.3,10.5],[5093,-4178.3,12.6],[5141,-4172.9,15.8],[5189,-4167.4,18.8],[5237,-4160.4,12.7],[5284,-4152.7,17.5]],"events":[{"t":0.0,"d":0.0,"e":"start","s":"Pahrump Hills"},{"t":13.48,"d":498.1,"e":"arrive","s":"Marias Pass"},{"t":33.48,"d":498.1,"e":"depart","s":"Marias Pass"},{"t":55.94,"d":1297.8,"e":"arrive","s":"Bagnold Dunes"},{"t":75.94,"d":1297.8,"e":"depart","s":"Bagnold Dunes"},{"t":112.86,"d":2613.3,"e":"arrive","s":"Murray Buttes"},{"t":132.86,"d":2613.3,"e":"depart","s":"Murray Buttes"},{"t":164.09,"d":3640.4,"e":"arrive","s":"Bagnold Dunes South"},{"t":184.09,"d":3640.4,"e":"depart","s":"Bagnold Dunes South"},{"t":213.16,"d":4522.9,"e":"arrive","s":"Vera Rubin Ridge"},{"t":233.16,"d":4522.9,"e":"depart","s":"Vera Rubin Ridge"},{"t":246.37,"d":4859.9,"e":"arrive","s":"Top of Vera Rubin Ridge"},{"t":266.37,"d":4859.9,"e":"depart","s":"Top of Vera Rubin Ridge"},{"t":282.45,"d":5336.6,"e":"arrive","s":"Hematite Hotspot"}]},"stops":[{"n":"Pahrump Hills","role":"start","order":0,"dist":0.0,"photos":4,"note":"First outcrop of the Murray formation at the base of Mount Sharp: fine-grained mudstone laid down on the floor of an ancient lake. Curiosity's 2014-2015 walkabout campaign drilled its first three holes into the mountain's lowest layers here.","src":"https://mars.nasa.gov/resources/8744/key-locations-studied-at-pahrump-hills-on-mars","sol":751},{"n":"Marias Pass","role":"science","order":1,"dist":498.1,"photos":4,"note":"Contact between the older Murray mudstone and the younger Stimson sandstone above it. The Buckskin sample drilled here in 2015 held unusually high silica and tridymite, a mineral never before seen on Mars and normally formed at high temperatures.","src":"https://science.nasa.gov/resource/details-on-silica-rich-elk-target-near-marias-pass/","sol":981},{"n":"Bagnold Dunes","role":"science","order":2,"dist":1297.8,"photos":4,"note":"The first active sand dunes studied up close anywhere other than Earth. Curiosity measured how Martian wind sorts and moves dark basaltic sand; this dune field migrates about 1 m per Earth year.","src":"https://science.nasa.gov/resource/slip-face-on-downwind-side-of-namib-sand-dune-on-mars-2/","sol":1174},{"n":"Murray Buttes","role":"science","order":3,"dist":2613.3,"photos":4,"note":"Buttes and mesas that are eroded remnants of ancient wind-blown dunes, later cemented into Stimson sandstone. Their angled cross-bedding records the direction of the winds that piled up the original sand.","src":"https://science.nasa.gov/resource/farewell-to-murray-buttes-image-3/","sol":1454},{"n":"Bagnold Dunes South","role":"science","order":4,"dist":3640.4,"photos":4,"note":"Second phase of the dune campaign, about one Mars year after the first. Revisiting the same dune field in a different season tests how wind activity changes through the Martian year.","src":"https://science.nasa.gov/blog/recap-of-the-bagnold-dune-investigation/","sol":1601},{"n":"Vera Rubin Ridge","role":"science","order":5,"dist":4522.9,"photos":4,"note":"A ridge that resists erosion better than the bedrock around it, spotted from orbit by the CRISM spectrometer for its hematite, an iron oxide that forms in the presence of water. On the ground the signal turned out to be patchy.","src":"https://science.nasa.gov/resource/erosion-effects-on-vera-rubin-ridge-mars/","sol":1741},{"n":"Top of Vera Rubin Ridge","role":"science","order":6,"dist":4859.9,"photos":4,"note":"The crest of the ridge, where the layer sequence of lower Mount Sharp is exposed in a single view, from the Murray mudstone below up to the rock that caps the ridge.","src":"https://science.nasa.gov/resource/looking-up-at-layers-of-vera-rubin-ridge-on-sol-1790/","sol":1809},{"n":"Hematite Hotspot","role":"pickup","order":7,"dist":5336.6,"photos":4,"note":"The patch where the orbital hematite signal is strongest. Curiosity's science-filter imaging confirmed hematite in the rock here, a record of iron chemistry driven by water.","src":"https://mars.nasa.gov/resources/21368/science-filters-study-of-martian-rock-sees-hematite/","sol":2004},{"n":"Bagnold Dunes West End","role":"context","order":null,"dist":null,"photos":4,"note":"Western end of the same dune field, off the modelled route. Kept as context for the scale and shape of the Bagnold dunes.","src":"https://science.nasa.gov/mission/msl-curiosity/","sol":1353}],"model":{"classes":[{"id":0,"color":"#7E8CE0","reading":"bright + smooth","area_share":0.3619,"share_near_dune_stops":0.2035,"share_near_rock_stops":0.3252,"share_on_curiosity_track":0.4352,"rover_preference":1.202},{"id":1,"color":"#D9B36B","reading":"dark + featureless","area_share":0.2839,"share_near_dune_stops":0.2289,"share_near_rock_stops":0.1607,"share_on_curiosity_track":0.1809,"rover_preference":0.637},{"id":2,"color":"#6FBFA8","reading":"patterned + mottled","area_share":0.2205,"share_near_dune_stops":0.4709,"share_near_rock_stops":0.2293,"share_on_curiosity_track":0.2414,"rover_preference":1.095},{"id":3,"color":"#C38FD9","reading":"rough + steep","area_share":0.0991,"share_near_dune_stops":0.071,"share_near_rock_stops":0.1913,"share_on_curiosity_track":0.1122,"rover_preference":1.133},{"id":4,"color":"#8FA3B8","reading":"concave + broken","area_share":0.0346,"share_near_dune_stops":0.0258,"share_near_rock_stops":0.0935,"share_on_curiosity_track":0.0303,"rover_preference":0.876}],"metrics":{"k":5,"silhouette_by_k":{"3":0.1658,"4":0.158,"5":0.168,"6":0.1675,"7":0.1686,"8":0.1675},"silhouette":0.168,"cells":963480,"stop_radius_m":60.0,"track_m":25.0,"dune_stops":["Bagnold Dunes","Bagnold Dunes South","Bagnold Dunes West End"],"rock_stops":["Vera Rubin Ridge","Top of Vera Rubin Ridge","Murray Buttes","Marias Pass"]},"features":["slope_deg","roughness_m","curvature","brightness","brightness_std","slope_std","ripple_energy","ripple_anisotropy"],"centroids":[[-0.397,-0.414,-0.08,0.712,-0.282,-0.251,-0.287,-0.215],[-0.271,-0.234,0.163,-1.02,-0.748,-0.486,-0.775,-0.282],[-0.146,-0.168,0.027,0.01,0.889,0.042,1.017,0.579],[1.754,1.821,0.738,0.119,0.486,1.243,0.322,0.076],[2.273,2.094,-2.785,0.501,2.022,2.779,1.947,0.655]]}}</script>
+<script>
+const D = JSON.parse(document.getElementById('eda').textContent);
+const C = {text:'#E6EDF3',muted:'#8C9BAB',line:'#243242',next:'#00E5FF',ring:'#FFB300',
+           hazard:'#FF3B30',route:'#34C759',visited:'#B388FF',robot:'#4DA3FF'};
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (v,d=0) => Number(v).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* ---------- mini librería de gráficos en SVG ---------- */
+function frame(w,h,m){
+  const iw=w-m.l-m.r, ih=h-m.t-m.b;
+  return {w,h,m,iw,ih,parts:[],
+    add(s){this.parts.push(s);return this},
+    out(){return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-height:${h}px">`+
+      `<g transform="translate(${m.l},${m.t})">${this.parts.join('')}</g></svg>`}};
+}
+function yAxis(f,min,max,ticks,fmtv=(v)=>fmt(v)){
+  let s='';
+  for(let i=0;i<=ticks;i++){
+    const v=min+(max-min)*i/ticks, y=f.ih-(f.ih*i/ticks);
+    s+=`<line class="gl" x1="0" y1="${y}" x2="${f.iw}" y2="${y}"/>`+
+       `<text class="lbl" x="-8" y="${y+3.5}" text-anchor="end">${fmtv(v)}</text>`;
+  }
+  f.add(s); return f;
+}
+function bars(f,vals,{color=C.next,min=0,max=null,gap=1,markIdx=null,markColor=C.hazard}={}){
+  const mx = max ?? Math.max(...vals), n=vals.length, bw=f.iw/n;
+  let s='';
+  vals.forEach((v,i)=>{
+    const hgt=Math.max(0,(v-min)/(mx-min)*f.ih);
+    const col = (markIdx!==null && i>=markIdx) ? markColor : color;
+    s+=`<rect x="${i*bw+gap/2}" y="${f.ih-hgt}" width="${Math.max(.5,bw-gap)}" height="${hgt}" fill="${col}" opacity=".85"/>`;
+  });
+  f.add(s); return f;
+}
+function line(f,pts,{color=C.next,width=2,fill=false,dash=null}={}){
+  const d=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  let s='';
+  if(fill) s+=`<path d="${d} L${pts[pts.length-1][0].toFixed(1)},${f.ih} L${pts[0][0].toFixed(1)},${f.ih} Z" fill="${color}" opacity=".13"/>`;
+  s+=`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" ${dash?`stroke-dasharray="${dash}"`:''} stroke-linejoin="round"/>`;
+  f.add(s); return f;
+}
+function xLabels(f,labels,every=1){
+  let s='';
+  labels.forEach((t,i)=>{ if(i%every) return;
+    const x=(i+.5)*(f.iw/labels.length);
+    s+=`<text class="lbl" x="${x}" y="${f.ih+15}" text-anchor="middle">${esc(t)}</text>`;});
+  f.add(s+`<line class="axis" x1="0" y1="${f.ih}" x2="${f.iw}" y2="${f.ih}"/>`); return f;
+}
+function vline(f,x,label,color=C.hazard){
+  f.add(`<line x1="${x}" y1="0" x2="${x}" y2="${f.ih}" stroke="${color}" stroke-width="1.5" stroke-dasharray="4 3"/>`+
+        `<text class="lbl" x="${x+5}" y="12" fill="${color}">${esc(label)}</text>`); return f;
+}
+function legend(items){
+  return `<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted)">`+
+    items.map(([c,t])=>`<span><i class="sw" style="background:${c}"></i>${esc(t)}</span>`).join('')+`</div>`;
+}
+
+/* ---------- gráficos concretos ---------- */
+function chartSlope(){
+  const h=D.slope_hist, f=frame(640,210,{l:46,r:12,t:10,b:26});
+  yAxis(f,0,Math.max(...h),4,v=>fmt(v/1000)+'k');
+  bars(f,h,{color:C.next,markIdx:20,markColor:C.hazard});
+  xLabels(f,h.map((_,i)=>i%5?'':i+'°'),1);
+  vline(f,20/h.length*f.iw,'límite 20°');
+  return f.out()+legend([[C.next,'transitable'],[C.hazard,'sobre el límite de 20° (2,4 % del área)']]);
+}
+function chartElev(){
+  const p=D.route.profile, f=frame(640,200,{l:52,r:12,t:10,b:26});
+  const zs=p.map(a=>a[1]), lo=Math.min(...zs), hi=Math.max(...zs), dmax=p[p.length-1][0];
+  yAxis(f,lo,hi,4,v=>fmt(v));
+  line(f,p.map(a=>[a[0]/dmax*f.iw, f.ih-(a[1]-lo)/(hi-lo)*f.ih]),{color:C.route,fill:true});
+  let s='';
+  D.route.events.filter(e=>e.e!=='depart').forEach(e=>{
+    const x=e.d/dmax*f.iw;
+    s+=`<line x1="${x}" y1="0" x2="${x}" y2="${f.ih}" stroke="${C.visited}" stroke-width="1" opacity=".55"/>`;
+  });
+  f.add(s);
+  xLabels(f,p.map((a,i)=>i%15?'':(a[0]/1000).toFixed(1)+' km'),1);
+  return f.out()+legend([[C.route,'perfil de altura'],[C.visited,'paradas']]);
+}
+function chartRad(){
+  const yrs=Object.keys(D.rad.annual), vals=yrs.map(y=>D.rad.annual[y]);
+  const f=frame(640,215,{l:50,r:12,t:10,b:26});
+  const lo=Math.min(...vals)*.9, hi=Math.max(...vals)*1.05;
+  yAxis(f,lo,hi,4);
+  line(f,vals.map((v,i)=>[(i+.5)*(f.iw/vals.length), f.ih-(v-lo)/(hi-lo)*f.ih]),{color:C.ring,fill:true,width:2.5});
+  let s='';
+  vals.forEach((v,i)=>{ const x=(i+.5)*(f.iw/vals.length), y=f.ih-(v-lo)/(hi-lo)*f.ih;
+    s+=`<circle cx="${x}" cy="${y}" r="3" fill="${C.ring}"/>`;});
+  f.add(s);
+  const imax=vals.indexOf(Math.max(...vals));
+  f.add(`<text class="lbl t" x="${(imax+.5)*(f.iw/vals.length)}" y="${f.ih-(Math.max(...vals)-lo)/(hi-lo)*f.ih-10}" text-anchor="middle" fill="${C.ring}">mínimo solar</text>`);
+  xLabels(f,yrs.map(y=>y.slice(2)),2);
+  return f.out()+legend([[C.ring,'mediana anual de dosis absorbida (µGy/día)']]);
+}
+function chartEvent(){
+  const hs=D.rad.event_hourly, f=frame(640,215,{l:56,r:12,t:10,b:26});
+  const vals=hs.map(a=>a[1]), lo=Math.log10(Math.min(...vals)), hi=Math.log10(Math.max(...vals));
+  yAxis(f,lo,hi,4,v=>fmt(Math.pow(10,v)));
+  line(f,vals.map((v,i)=>[i*(f.iw/(vals.length-1)), f.ih-(Math.log10(v)-lo)/(hi-lo)*f.ih]),{color:C.hazard,fill:true,width:2});
+  const base=D.rad.event.baseline_before, yb=f.ih-(Math.log10(base)-lo)/(hi-lo)*f.ih;
+  f.add(`<line x1="0" y1="${yb}" x2="${f.iw}" y2="${yb}" stroke="${C.muted}" stroke-dasharray="4 3"/>`+
+        `<text class="lbl" x="4" y="${yb-5}">base ${fmt(base,1)}</text>`);
+  xLabels(f,hs.map((a,i)=>i%24?'':a[0].slice(0,5)),1);
+  return f.out()+legend([[C.hazard,'µGy/día medidos por RAD (escala logarítmica)']]);
+}
+function chartWx(){
+  const f=frame(640,205,{l:46,r:12,t:10,b:26});
+  const all=D.wx.sols.flatMap(s=>s.hourly.flatMap(h=>[h[1],h[2]].filter(v=>v!=null)));
+  const lo=Math.min(...all), hi=Math.max(...all);
+  yAxis(f,lo,hi,4,v=>fmt(v)+'°');
+  D.wx.sols.forEach((s,k)=>{
+    const op=.3+.7*(k/(D.wx.sols.length-1));
+    [[1,C.robot],[2,C.ring]].forEach(([idx,col])=>{
+      const pts=s.hourly.filter(h=>h[idx]!=null).map(h=>[h[0]/23*f.iw, f.ih-(h[idx]-lo)/(hi-lo)*f.ih]);
+      if(pts.length>1) f.add(`<path d="${pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')}" fill="none" stroke="${col}" stroke-width="1.4" opacity="${op*.75}"/>`);
+    });
+  });
+  const w0=10,w1=16;
+  f.add(`<rect x="${w0/23*f.iw}" y="0" width="${(w1-w0)/23*f.iw}" height="${f.ih}" fill="${C.next}" opacity=".07"/>`+
+        `<text class="lbl" x="${(w0+.2)/23*f.iw}" y="12" fill="${C.next}">ventana EVA 10:00–16:00</text>`);
+  xLabels(f,Array.from({length:24},(_,i)=>i%4?'':i+'h'),1);
+  return f.out()+legend([[C.robot,'temperatura del aire'],[C.ring,'temperatura del suelo'],[C.next,'ventana de la caminata']]);
+}
+function chartSil(){
+  const s=D.model.metrics.silhouette_by_k, ks=Object.keys(s), vals=ks.map(k=>s[k]);
+  const f=frame(420,180,{l:48,r:12,t:10,b:26});
+  yAxis(f,0.15,0.175,3,v=>v.toFixed(3));
+  const Y=v=>f.ih-(v-0.15)/(0.175-0.15)*f.ih;
+  line(f,vals.map((v,i)=>[(i+.5)*(f.iw/vals.length),Y(v)]),{color:C.next,width:2});
+  let g='';
+  vals.forEach((v,i)=>{ const x=(i+.5)*(f.iw/vals.length), sel=ks[i]==String(D.model.metrics.k);
+    g+=`<circle cx="${x}" cy="${Y(v)}" r="${sel?5.5:3.5}" fill="${sel?C.route:C.next}"/>`;
+    if(sel) g+=`<text class="lbl t" x="${x}" y="${Y(v)-12}" text-anchor="middle" fill="${C.route}">k elegido</text>`;});
+  f.add(g);
+  xLabels(f,ks.map(k=>'k='+k),1);
+  return f.out()+legend([[C.next,'silhouette (más alto = clases más separadas)']]);
+}
+function chartClasses(){
+  const cl=D.model.classes, f=frame(640,210,{l:46,r:12,t:10,b:42});
+  yAxis(f,0,50,5,v=>fmt(v)+'%');
+  const n=cl.length, bw=f.iw/n;
+  let s='';
+  cl.forEach((c,i)=>{
+    const x=i*bw, a=c.area_share*100, d=c.share_near_dune_stops*100;
+    s+=`<rect x="${x+bw*.14}" y="${f.ih-a/50*f.ih}" width="${bw*.3}" height="${a/50*f.ih}" fill="${C.muted}" opacity=".7"/>`;
+    s+=`<rect x="${x+bw*.5}" y="${f.ih-d/50*f.ih}" width="${bw*.3}" height="${d/50*f.ih}" fill="${c.color}"/>`;
+    s+=`<text class="lbl" x="${x+bw/2}" y="${f.ih+15}" text-anchor="middle">${esc(c.reading.split(' + ')[0])}</text>`;
+    s+=`<text class="lbl" x="${x+bw/2}" y="${f.ih+29}" text-anchor="middle" fill="${c.rover_preference>=1?C.route:C.hazard}">rover ${c.rover_preference.toFixed(2)}×</text>`;
+  });
+  f.add(s);
+  return f.out()+legend([[C.muted,'% del área que ocupa'],
+    ['linear-gradient(90deg,'+cl.map(c=>c.color).join(',')+')','% del suelo junto a las paradas de dunas (color de cada clase)']]);
+}
+
+/* ---------- diapositivas ---------- */
+const kpi=(v,u,k,cls='')=>`<div class="kpi ${cls}"><div class="v">${v}${u?`<small> ${u}</small>`:''}</div><div class="k">${k}</div></div>`;
+const S=[];
+
+S.push(`
+<h1>Marswalk Radar</h1>
+<p class="sub">Tablet táctica para una caminata extravehicular simulada en el cráter Gale · NASA Space Apps Challenge 2026</p>
+<div class="grid g4" style="margin:26px 0">
+  ${kpi('15,35','km²','área de estudio','hi')}
+  ${kpi('3,85','M px','terreno a 2 m')}
+  ${kpi('407.817','','mediciones de radiación')}
+  ${kpi('13,3','km','recorrido real de Curiosity')}
+</div>
+<h3>Qué contiene esta presentación</h3>
+<div class="grid g4">
+  <div class="card"><b>1 · EDA</b><p class="muted" style="margin:4px 0 0">Terreno, recorrido, radiación y clima. Indicadores, gráficos y hallazgos.</p></div>
+  <div class="card"><b>2 · Modelos de ML</b><p class="muted" style="margin:4px 0 0">Dos modelos, por qué descartamos uno y adoptamos el otro.</p></div>
+  <div class="card"><b>3 · Resultados</b><p class="muted" style="margin:4px 0 0">Qué logramos, qué aprendimos y qué aporta.</p></div>
+  <div class="card"><b>4 · Demostración</b><p class="muted" style="margin:4px 0 0">La aplicación funcionando con datos reales.</p></div>
+</div>
+<div class="note ok" style="margin-top:22px"><b>Regla del proyecto:</b> cada número que se muestra está etiquetado como
+<i>medido</i>, <i>derivado</i> o <i>asumido</i>. Ningún dato es inventado y ninguno es en tiempo real: todas son observaciones históricas de misiones de la NASA.</div>`);
+
+S.push(`
+<span class="tag c">El problema</span>
+<h2>¿Por dónde camina un astronauta en Marte?</h2>
+<p class="sub">Tres preguntas que una tripulación se hace durante una caminata, y que la aplicación responde.</p>
+<div class="grid g3">
+  <div class="card"><h3 style="margin-top:0">¿Por dónde puedo caminar?</h3>
+    <p>Relieve, pendientes sobre 20° en rojo, la ruta modelada y el recorrido histórico de Curiosity como referencia.</p></div>
+  <div class="card"><h3 style="margin-top:0">¿Cuánto tiempo me queda?</h3>
+    <p>Reloj de misión, tiempo restante y el <b>límite de retorno</b>: hasta dónde se puede avanzar y aún volver a tiempo al vehículo.</p></div>
+  <div class="card"><h3 style="margin-top:0">¿Qué viene después?</h3>
+    <p>Paradas científicas con distancia, hora estimada, desnivel y la foto real que Curiosity sacó en ese lugar.</p></div>
+</div>
+<h3>De dónde salen los datos</h3>
+<table>
+  <tr><th>Dato</th><th>Misión / instrumento</th><th>Fuente</th><th class="n">Volumen</th></tr>
+  <tr><td>Modelo de elevación y mosaico orbital</td><td>MRO HiRISE</td><td>JPL Mars Trek</td><td class="n">3,85 M px</td></tr>
+  <tr><td>Recorrido y puntos nombrados</td><td>MSL Curiosity</td><td>JPL MSL mission map</td><td class="n">587 puntos</td></tr>
+  <tr><td>Tasa de dosis de radiación</td><td>MSL RAD</td><td>NASA SPDF / CDAWeb</td><td class="n">407.817 filas</td></tr>
+  <tr><td>Clima de superficie</td><td>MSL REMS</td><td>NASA PDS</td><td class="n">8 soles × 24 h</td></tr>
+  <tr><td>Imágenes en primera persona</td><td>MSL Navcam</td><td>NASA raw images</td><td class="n">36 fotos</td></tr>
+</table>
+<p class="muted">Cada archivo descargado queda registrado con su URL, tamaño y SHA-256 en <code>data/raw/MANIFEST.json</code>.</p>`);
+
+S.push(`
+<span class="tag">1 · EDA</span>
+<h2>El terreno</h2>
+<p class="sub">Modelo de elevación HiRISE a 2 m/px sobre un área de 2.948 × 5.206 m.</p>
+<div class="grid g4" style="margin-bottom:16px">
+  ${kpi(fmt(D.slope.median,1)+'°','','pendiente mediana')}
+  ${kpi(fmt(D.slope.p95,1)+'°','','percentil 95')}
+  ${kpi(fmt(D.slope.max,1)+'°','','pendiente máxima','bad')}
+  ${kpi(fmt(D.slope.over20_pct,1)+' %','','sobre el límite de 20°','warn')}
+</div>
+<div class="card">${chartSlope()}</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="note"><b>Hallazgo 1.</b> El terreno es mayormente suave: la mediana es de apenas
+    ${fmt(D.slope.median,1)}° y el 95 % está por debajo de ${fmt(D.slope.p95,1)}°.
+    Solo el <b>${fmt(D.slope.over20_pct,1)} %</b> del área supera el límite de transitabilidad.</div>
+  <div class="note"><b>Hallazgo 2.</b> Pero ese 2,4 % no está disperso: forma <b>barreras continuas</b>
+    (los bordes de cráteres y escarpas que se ven en rojo en el mapa). Por eso la ruta más corta en línea
+    recta (3,69 km) y la caminable (5,34 km) difieren en un 45 %.</div>
+</div>
+<p class="muted">Rango de elevación: ${fmt(D.elev.min)} a ${fmt(D.elev.max)} m respecto del areoide
+(los valores negativos son normales en Gale) · desnivel total del área ${fmt(D.elev.range)} m.</p>`);
+
+S.push(`
+<span class="tag">1 · EDA</span>
+<h2>La ruta modelada y su perfil</h2>
+<p class="sub">Dijkstra sobre una grilla de 4 m con una curva de marcha tipo Tobler, 8 vecinos y sin cortar esquinas.</p>
+<div class="grid g4" style="margin-bottom:14px">
+  ${kpi(fmt(D.route.summary.distance_m/1000,2),'km','distancia caminable','hi')}
+  ${kpi(fmt(D.route.summary.walking_time_min),'min','tiempo de marcha')}
+  ${kpi('+'+fmt(D.route.summary.elevation_gain_m),'m','ascenso acumulado')}
+  ${kpi(fmt(D.route.summary.max_slope_deg,1)+'°','','pendiente máxima en ruta','warn')}
+</div>
+<div class="card">${chartElev()}</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="note"><b>Hallazgo 3.</b> La ruta sube <b>+${fmt(D.route.summary.elevation_gain_m)} m</b> y baja
+    solo ${fmt(D.route.summary.elevation_loss_m)} m: es una subida sostenida al flanco del Monte Sharp, no un paseo llano.
+    El 75 % del recorrido va por debajo de 10° de pendiente.</div>
+  <div class="note ok"><b>Validación.</b> 0 celdas bloqueadas y 0 cortes de esquina.
+    El ${fmt(D.route.validation.share_within_corridor*100)} % de la ruta cae a menos de 50 m del recorrido
+    real de Curiosity, que condujo ${fmt(D.route.validation.curiosity_driven_m_same_endpoints/1000,1)} km
+    entre los mismos extremos.</div>
+</div>`);
+
+S.push(`
+<span class="tag">1 · EDA</span>
+<h2>Radiación: 14 años de mediciones</h2>
+<p class="sub">MSL RAD · tasa de dosis absorbida en plástico equivalente a tejido · µGy/día ·
+${D.rad.first.slice(0,10)} a ${D.rad.last.slice(0,10)}</p>
+<div class="grid g4" style="margin-bottom:14px">
+  ${kpi(fmt(D.rad.rows_total),'','mediciones')}
+  ${kpi(fmt(D.rad.reference.value,1),'µGy/día','referencia (30 días)','hi')}
+  ${kpi(fmt(D.rad.annual['2020']),'µGy/día','máximo anual (2020)','warn')}
+  ${kpi(fmt(D.rad.annual['2025']),'µGy/día','mínimo anual (2025)')}
+</div>
+<div class="card">${chartRad()}</div>
+<div class="note ok" style="margin-top:14px"><b>Hallazgo 4 — el más interesante del EDA.</b>
+La dosis medida en la superficie de Marte sigue el <b>ciclo solar de 11 años, pero invertido</b>:
+alcanza su máximo en 2019–2020 (${fmt(D.rad.annual['2020'])} µGy/día) y su mínimo en 2024–2025
+(${fmt(D.rad.annual['2025'])} µGy/día). La diferencia es del <b>doble</b>.
+No es un error: cuando el Sol está activo, su campo magnético escuda al sistema solar de los
+<i>rayos cósmicos galácticos</i>, que son la fuente dominante de dosis. Más actividad solar ⇒ menos radiación de fondo.</div>
+<p class="muted">La serie tiene ${D.rad.gaps.length} huecos de datos; el mayor es de
+${fmt(D.rad.gaps[0].days)} días (${D.rad.gaps[0].from} a ${D.rad.gaps[0].to}), al inicio de la misión.
+Los huecos se declaran en el paquete en vez de interpolarse.</p>`);
+
+S.push(`
+<span class="tag r">1 · EDA</span>
+<h2>El evento solar del 20 de mayo de 2024</h2>
+<p class="sub">La excepción al fondo galáctico: una tormenta de partículas solares vista por RAD desde la superficie.</p>
+<div class="grid g4" style="margin-bottom:14px">
+  ${kpi(fmt(D.rad.event.baseline_before,1),'µGy/día','base previa')}
+  ${kpi(fmt(D.rad.event.peak_value),'µGy/día','pico','bad')}
+  ${kpi(fmt(D.rad.event.peak_value/D.rad.event.baseline_before,0)+'×','','amplificación','bad')}
+  ${kpi(fmt(D.rad.event.worst_eva_window.dose_uGy),'µGy','peor ventana de 6 h','warn')}
+</div>
+<div class="card">${chartEvent()}</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="note bad"><b>Hallazgo 5.</b> El pico llega a <b>${fmt(D.rad.event.peak_value)} µGy/día</b>,
+    <b>${fmt(D.rad.event.peak_value/D.rad.event.baseline_before,0)} veces</b> la base.
+    Comparado con las diferencias del terreno (del orden del 10 %), acá la señal es enorme.
+    La subida ocurre en pocas horas: es el tipo de evento del que una tripulación tendría que refugiarse.</div>
+  <div class="note"><b>Honestidad.</b> Esto es <b>dosis absorbida, no dosis equivalente</b> (no son mSv),
+    y está medida en el entorno del rover, no sobre una persona.
+    La aplicación muestra un <i>presupuesto ilustrativo</i> de ${fmt(D.rad.illustrative_budget.value_uGy,1)} µGy por caminata
+    y declara explícitamente que la exposición real de un astronauta <b>no está modelada</b>.</div>
+</div>`);
+
+S.push(`
+<span class="tag">1 · EDA</span>
+<h2>Clima de superficie</h2>
+<p class="sub">MSL REMS · 8 soles repartidos a lo largo de un año marciano · medianas horarias con banderas de calidad aplicadas.</p>
+<div class="card">${chartWx()}</div>
+<div class="grid g3" style="margin-top:14px">
+  <div class="note"><b>Hallazgo 6.</b> La amplitud térmica diaria supera los <b>70 °C</b>. El suelo se calienta
+    mucho más rápido que el aire y alcanza su máximo alrededor de las 13 h locales.</div>
+  <div class="note"><b>Hallazgo 7.</b> La ventana de caminata (10:00–16:00) no es arbitraria: es la franja
+    donde el suelo está más templado y la presión es estable.</div>
+  <div class="note bad"><b>Limitación encontrada.</b> El <b>viento no es utilizable</b>: en estos soles
+    no hay prácticamente muestras válidas. El sensor de viento de REMS se dañó durante el aterrizaje.
+    Lo declaramos como no disponible en vez de rellenarlo con una estimación.</div>
+</div>
+<p class="muted">Soles analizados: ${D.wx.sols.map(s=>s.sol).join(', ')} · presión medida entre 690 y 945 Pa
+(unas 150 veces menos que en la Tierra).</p>`);
+
+S.push(`
+<span class="tag">1 · EDA</span>
+<h2>Resumen de hallazgos</h2>
+<table>
+  <tr><th style="width:38px" class="n">#</th><th>Hallazgo</th><th>Consecuencia para el diseño</th></tr>
+  <tr><td class="n">1</td><td>Solo el 2,4 % del terreno supera los 20°</td><td>El problema no es la pendiente media sino dónde están las barreras</td></tr>
+  <tr><td class="n">2</td><td>Las zonas intransitables forman barreras continuas</td><td>La ruta caminable es 45 % más larga que la línea recta</td></tr>
+  <tr><td class="n">3</td><td>La ruta es una subida sostenida de +346 m</td><td>El coste debe depender del desnivel, no solo de la distancia</td></tr>
+  <tr><td class="n">4</td><td>La dosis sigue el ciclo solar invertido (×2 entre 2020 y 2025)</td><td>No existe un "valor normal" único: hay que usar climatología por fecha</td></tr>
+  <tr><td class="n">5</td><td>Un evento solar multiplica la dosis por 52 en horas</td><td>Justifica una alerta y el modo de reproducción del evento</td></tr>
+  <tr><td class="n">6</td><td>70 °C de amplitud térmica diaria</td><td>La hora del día importa tanto como el lugar</td></tr>
+  <tr><td class="n">7</td><td>El viento de REMS no es utilizable</td><td>Se declara como no disponible en vez de estimarlo</td></tr>
+  <tr><td class="n">8</td><td>El brillo orbital no separa arena de roca</td><td>Motivó medir <b>textura periódica</b>, no solo brillo (ver modelos)</td></tr>
+</table>
+<div class="note" style="margin-top:16px"><b>El hallazgo 8 es el puente hacia el machine learning.</b>
+El equipo probó usar el brillo de HiRISE para detectar arena en las dunas de Bagnold y <b>no funcionó</b>.
+Ese fracaso documentado es lo que definió qué variables construir después.</div>`);
+
+S.push(`
+<span class="tag c">2 · Modelos</span>
+<h2>El problema a resolver con ML</h2>
+<p class="sub">El motor de rutas juzga el suelo por <b>una sola</b> propiedad.</p>
+<div class="grid g2">
+  <div class="card">
+    <h3 style="margin-top:0">Lo que había</h3>
+<pre>self.walkable = slope &lt;= 20        # ¿se puede pisar?
+t_min = dist / speed_kmh(dz/dist)  # ¿cuánto cuesta?</pre>
+    <p>Todo sale del mapa de alturas. Para el sistema, <b>una duna de arena suelta y una losa de roca lisa son
+    idénticas</b> si tienen la misma inclinación. Y caminar con traje por una no se parece en nada a la otra.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Lo que no se usaba</h3>
+    <p>13,3 km de recorrido real de Curiosity dentro del área, y el mosaico orbital HiRISE completo.</p>
+    <p>El recorrido existía en el proyecto, pero <b>solo para corregir la tarea al final</b>
+    (el ${fmt(D.route.validation.share_within_corridor*100)} % de coincidencia), nunca como información de entrada.</p>
+  </div>
+</div>
+<h3>Dos caminos posibles</h3>
+<div class="grid g2">
+  <div class="card"><b>Modelo A — supervisado.</b> Aprender de dónde manejó Curiosity y usarlo para penalizar
+    el coste de la ruta. <span class="muted">Objetivo binario: ¿pasó el rover por acá?</span></div>
+  <div class="card"><b>Modelo B — no supervisado.</b> Agrupar el terreno en tipos sin etiquetas, y usar el
+    recorrido solo <i>después</i>, como verificación. <span class="muted">Sin objetivo: solo describe.</span></div>
+</div>
+<p>Implementamos los dos. <b>Descartamos el A y adoptamos el B</b>, por las razones de las próximas diapositivas.</p>`);
+
+S.push(`
+<span class="tag r">2 · Modelos</span>
+<h2>Modelo A — supervisado (descartado)</h2>
+<p class="sub">Regresión logística para predecir si una celda pertenece al terreno que Curiosity transitó.</p>
+<div class="grid g2">
+  <div class="card"><h3 style="margin-top:0">Diseño</h3>
+    <ul>
+      <li><b>Positivos:</b> 34.008 celdas a menos de 25 m del recorrido</li>
+      <li><b>Negativos:</b> 34.008 celdas en una banda de 60–250 m alrededor</li>
+      <li><b>Variables:</b> pendiente, rugosidad, curvatura, brillo y sus variaciones locales</li>
+      <li><b>Validación:</b> 5 franjas geográficas contiguas, nunca partición al azar</li>
+    </ul>
+    <p class="muted">La partición espacial es clave: celdas vecinas se parecen tanto que una partición
+    aleatoria filtra la respuesta y devuelve un número inflado.</p>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Resultado</h3>
+    <div class="grid g2">
+      ${kpi('0,564','AUC','discriminación espacial','bad')}
+      ${kpi('0,564','AUC','con gradient boosting','bad')}
+    </div>
+    <p style="margin-top:14px">0,5 equivale a tirar una moneda. Un modelo mucho más potente
+    (<i>gradient boosting</i>) dio <b>exactamente el mismo número</b>.</p>
+    <div class="note bad" style="margin-bottom:0"><b>Conclusión:</b> el techo no está en el algoritmo,
+    está en los datos y en la pregunta. Cambiar de modelo no iba a servir.</div>
+  </div>
+</div>
+<h3>Por qué la pregunta estaba mal planteada</h3>
+<div class="grid g3">
+  <div class="card">El rover fue donde había <b>ciencia</b>, no donde era fácil manejar.</div>
+  <div class="card">Que <b>no</b> haya pasado por un lugar no prueba que fuera intransitable.</div>
+  <div class="card">Al entrenar con el recorrido, perdíamos la única vara independiente que teníamos para validar.</div>
+</div>`);
+
+S.push(`
+<span class="tag g">2 · Modelos</span>
+<h2>Modelo B — no supervisado (adoptado)</h2>
+<p class="sub">k-means sobre descriptores del terreno. Sin etiquetas, y <b>sin ver nunca</b> el recorrido de Curiosity.</p>
+<div class="grid g2">
+  <div class="card"><h3 style="margin-top:0">Las 8 variables</h3>
+    <table style="margin:0">
+      <tr><td>pendiente</td><td class="muted">forma del suelo</td></tr>
+      <tr><td>rugosidad (σ local de altura)</td><td class="muted">forma del suelo</td></tr>
+      <tr><td>curvatura</td><td class="muted">forma del suelo</td></tr>
+      <tr><td>brillo HiRISE</td><td class="muted">aspecto orbital</td></tr>
+      <tr><td>σ del brillo</td><td class="muted">aspecto orbital</td></tr>
+      <tr><td>σ de la pendiente</td><td class="muted">variabilidad</td></tr>
+      <tr><td><b>energía de ondulación</b></td><td style="color:var(--next)">textura periódica</td></tr>
+      <tr><td><b>anisotropía de ondulación</b></td><td style="color:var(--next)">textura direccional</td></tr>
+    </table>
+  </div>
+  <div class="card"><h3 style="margin-top:0">La decisión clave de ingeniería</h3>
+    <p>El EDA había mostrado que <b>el brillo solo no separa arena de roca</b> (hallazgo 8).
+    Pero un campo de dunas sí tiene algo que una losa no: <b>ondulaciones periódicas y orientadas</b>.</p>
+    <p>Así que lo medimos directamente con un banco de filtros de <b>Gabor</b>
+    (2 longitudes de onda × 6 orientaciones) sobre el mosaico de 2 m:</p>
+    <ul>
+      <li><code>ripple_energy</code> — cuán fuerte es el patrón orientado más marcado</li>
+      <li><code>ripple_anisotropy</code> — cuánto se destaca esa dirección sobre las demás</li>
+    </ul>
+    <div class="note ok" style="margin-bottom:0">Estas dos variables son las que hacen funcionar al modelo,
+    y salieron directamente de un hallazgo negativo del EDA.</div>
+  </div>
+</div>`);
+
+S.push(`
+<span class="tag g">2 · Modelos</span>
+<h2>Cómo se eligió k</h2>
+<p class="sub">Sin adivinar: barrido de k = 3 a 8 con <i>silhouette score</i>.</p>
+<div class="grid g2">
+  <div class="card">${chartSil()}</div>
+  <div>
+    <div class="note"><b>La curva es plana</b> (${fmt(Math.min(...Object.values(D.model.metrics.silhouette_by_k)),3)} a
+      ${fmt(Math.max(...Object.values(D.model.metrics.silhouette_by_k)),3)}). El "mejor" k gana por ruido,
+      no porque los datos lo respalden.</div>
+    <div class="note ok"><b>Regla aplicada:</b> tomar el <b>k más chico que esté dentro del 1 % del mejor</b>.
+      Misma calidad, menos clases que leer en una leyenda, y no pretendemos una distinción que los datos
+      no sostienen. Resultado: <b>k = ${D.model.metrics.k}</b>.</div>
+    <div class="note bad"><b>Lo que la curva nos dice de verdad:</b> con un silhouette de
+      ${fmt(D.model.metrics.silhouette,3)}, el terreno de Gale es más un <b>continuo</b> que tipos bien
+      separados. Los bordes entre clases son blandos, y lo declaramos en la aplicación.</div>
+  </div>
+</div>
+<p class="muted">Para el mapa se aplica además un filtro de moda de 9 celdas, puramente cosmético:
+quita el ruido sal-y-pimienta. Las validaciones se calculan sobre las etiquetas crudas.</p>`);
+
+S.push(`
+<span class="tag g">2 · Modelos</span>
+<h2>Validación con datos que el modelo nunca vio</h2>
+<p class="sub">Como no se entrenó con etiquetas ni con el recorrido, ambos quedan libres para verificar.</p>
+<div class="card">${chartClasses()}</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="note ok"><b>Prueba A — lugares conocidos.</b> La clase <b>"patterned + mottled"</b> ocupa el
+    ${fmt(D.model.classes[2].area_share*100,1)} % del área, pero el
+    <b>${fmt(D.model.classes[2].share_near_dune_stops*100,1)} %</b> del suelo alrededor de las tres paradas de
+    Bagnold Dunes: <b>2,1× enriquecida</b>. Los filtros de Gabor encontraron los campos de dunas sin que
+    nadie les dijera que las dunas existen.</div>
+  <div class="note ok"><b>Prueba B — el rover.</b> Curiosity cruzó la clase "bright + smooth" a
+    <b>1,20×</b> su proporción de área y la clase "dark + featureless" a <b>0,64×</b>.
+    Casi el doble entre la que buscó y la que evitó. Como el recorrido nunca fue entrada,
+    esto es evidencia <b>independiente</b>, sin la circularidad del modelo A.</div>
+</div>`);
+
+S.push(`
+<span class="tag c">2 · Modelos</span>
+<h2>Comparación</h2>
+<table>
+  <tr><th>Criterio</th><th>Modelo A — supervisado</th><th>Modelo B — no supervisado</th></tr>
+  <tr><td>Algoritmo</td><td>Regresión logística</td><td>k-means (k = 5)</td></tr>
+  <tr><td>Aprende de</td><td>El recorrido de Curiosity</td><td>Nada — solo el terreno</td></tr>
+  <tr><td>Qué produce</td><td>"¿manejó un rover acá?"</td><td>Tipos de terreno, sin ranking</td></tr>
+  <tr><td>Métrica</td><td class="n" style="color:var(--hazard)">AUC 0,564</td>
+      <td style="color:var(--route)">Enriquecimiento 2,1× · preferencia 0,64–1,20×</td></tr>
+  <tr><td>Modelo más potente ayuda</td><td>No (gradient boosting: mismo 0,564)</td><td>No aplica</td></tr>
+  <tr><td>El recorrido queda libre para validar</td><td style="color:var(--hazard)">No — circular</td>
+      <td style="color:var(--route)">Sí — independiente</td></tr>
+  <tr><td>Efecto en la ruta</td><td>Empeoraba la métrica principal (57,4 % → 55,8 %)</td><td>Ninguno: es una capa descriptiva</td></tr>
+  <tr><td><b>Decisión</b></td><td style="color:var(--hazard)"><b>Descartado</b></td><td style="color:var(--route)"><b>Adoptado</b></td></tr>
+</table>
+<div class="note" style="margin-top:16px"><b>Por qué no usamos ML para todo.</b>
+Dijkstra <i>no</i> es un modelo: es un algoritmo que garantiza el camino óptimo y permite demostrar que la
+ruta nunca pisa una celda sobre 20°. Reemplazarlo por un planificador aprendido cambiaría una solución
+verificable por una en la que hay que confiar. <b>Usamos ML donde hay incertidumbre
+(¿qué tipo de suelo es este?) y matemática exacta donde hay una respuesta correcta (¿cuál es el camino más barato?).</b></div>`);
+
+S.push(`
+<span class="tag">3 · Resultados</span>
+<h2>Qué logramos</h2>
+<div class="grid g4" style="margin-bottom:16px">
+  ${kpi('5','','clases de terreno','hi')}
+  ${kpi('2,1×','','enriquecimiento en dunas','hi')}
+  ${kpi('0,64–1,20×','','rango de preferencia del rover','hi')}
+  ${kpi('9/9','','tests del proyecto')}
+</div>
+<div class="grid g2">
+  <div class="card"><h3 style="margin-top:0">Aportes de la solución</h3>
+    <ul>
+      <li>Una <b>capa de tipos de terreno</b> derivada solo de datos orbitales, que separa campos de dunas
+        donde el brillo por sí solo fallaba.</li>
+      <li>Evidencia <b>independiente</b> de qué suelo prefiere un rover real, obtenida sin entrenar con su recorrido.</li>
+      <li>Un <b>detector de la estructura</b> del terreno reutilizable: la misma tubería corre en cualquier
+        zona con DEM y mosaico HiRISE, sin necesidad de un rover que haya pasado antes.</li>
+      <li>Todo integrado en una aplicación que funciona sin servidor, sin dependencias y sin conexión.</li>
+    </ul>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Qué aprendimos</h3>
+    <ul>
+      <li><b>El algoritmo no era el cuello de botella.</b> Gradient boosting igualó exactamente a la regresión
+        logística: lo que fallaba era la pregunta.</li>
+      <li><b>Un hallazgo negativo del EDA fue el más productivo.</b> "El brillo no separa arena de roca" nos llevó
+        a los filtros de Gabor, que son los que terminaron funcionando.</li>
+      <li><b>Validar con partición aleatoria habría mentido.</b> Con celdas vecinas correlacionadas, hubo que
+        partir por franjas geográficas.</li>
+      <li><b>Una etiqueta cómoda puede ser una trampa.</b> Usar el recorrido como objetivo gastaba la única
+        vara de medir independiente que teníamos.</li>
+    </ul>
+  </div>
+</div>`);
+
+S.push(`
+<span class="tag">3 · Resultados</span>
+<h2>Limitaciones, declaradas en la aplicación</h2>
+<p class="sub">Todo esto aparece en el panel "Assumptions &amp; sources" del visor, no solo en esta presentación.</p>
+<div class="grid g2">
+  <div class="card"><h3 style="margin-top:0">Del modelo</h3>
+    <ul>
+      <li><b>Los nombres de las clases son nuestros</b>, no del modelo. "patterned + mottled" es nuestra lectura
+        del perfil de un centroide, no una identificación geológica. En ningún lado decimos "arena".</li>
+      <li><b>Silhouette ${fmt(D.model.metrics.silhouette,3)} es bajo:</b> el terreno es un continuo y los bordes
+        entre clases son blandos.</li>
+      <li><b>Describe, no puntúa.</b> No afecta la ruta. El límite de 20° sigue siendo la única regla de transitabilidad.</li>
+      <li>La preferencia del rover dice <b>por dónde fue</b>, no <b>qué era fácil</b>.</li>
+    </ul>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Del proyecto</h3>
+    <ul>
+      <li>La curva de velocidad de marcha es una <b>suposición exploratoria</b>, no un modelo validado para
+        astronautas con traje.</li>
+      <li>El límite de 20° cubre solo la inclinación: no modela arena suelta, rocas bajo 4 m ni polvo.</li>
+      <li>Los tiempos de RAD están en UTC, no en hora local marciana.</li>
+      <li>Las condiciones del panel de simulación se fijan a mano: <b>no son datos de sensores</b>.</li>
+      <li>El recorrido de Curiosity es una referencia de un <b>vehículo</b>, no prueba de que una persona pueda caminar ahí.</li>
+    </ul>
+  </div>
+</div>
+<div class="note ok" style="margin-top:14px"><b>Criterio general:</b> preferimos declarar una limitación
+antes que rellenar un hueco. El viento de REMS se muestra como "no disponible" en vez de estimarlo, y la
+exposición real de un astronauta se declara "no modelada" en vez de convertirla a mSv.</div>`);
+
+S.push(`
+<span class="tag c">4 · Demostración</span>
+<h2>La aplicación funcionando</h2>
+<div class="grid g2">
+  <div>
+    <h3 style="margin-top:0">Cómo se ejecuta</h3>
+<pre>python -m http.server 8000      # desde la raíz del repositorio
+http://localhost:8000/web/</pre>
+    <p class="muted">Sin servidor de aplicación, sin dependencias, sin peticiones externas.
+    Los 13 MB del paquete de datos ya están calculados.</p>
+    <h3>Reconstruir todo</h3>
+<pre>python scripts/train_terrain_classes.py configs/packages/gale_radar.yaml
+python scripts/build_package.py        configs/packages/gale_radar.yaml
+python -m pytest -q                    # 9 tests</pre>
+    <h3>Qué mostrar, en orden</h3>
+    <ol>
+      <li><b>Vista Overview</b> — la ruta, las barreras rojas y el límite ámbar de retorno.</li>
+      <li><b>Activar "Terrain type"</b> — las 5 clases del modelo pintadas sobre el relieve.</li>
+      <li><b>Tarjeta TERRAIN</b> — la clase de la celda donde está parada la tripulación, en vivo.</li>
+      <li><b>Clic en Bagnold Dunes</b> — foto real de Curiosity y el objetivo científico con su fuente.</li>
+      <li><b>Vista 3D → Simulation → Solar event replay</b> — la dosis sube a 8.025 µGy/día y salta la alerta.</li>
+    </ol>
+  </div>
+  <div>
+    <figure>
+      <img class="shot" src="data/processed/gale_radar/preview.png" alt="Área de estudio: relieve, pendientes sobre 20° en rojo, ruta modelada en verde, recorrido de Curiosity en blanco y paradas en cyan">
+      <figcaption>Área de estudio (2,9 × 5,2 km): relieve, pendientes &gt; 20° en rojo, ruta modelada en verde,
+      recorrido de Curiosity en blanco y paradas científicas en cyan.</figcaption>
+    </figure>
+  </div>
+</div>`);
+
+S.push(`
+<span class="tag c">4 · Demostración</span>
+<h2>Ejemplo de aplicación: la clase de cada celda</h2>
+<p class="sub">El modelo asignando tipo de terreno a las 963.480 celdas de la grilla de ruteo.</p>
+<table>
+  <tr><th style="width:26px"></th><th>Clase</th><th class="n">% del área</th><th class="n">Junto a dunas</th>
+      <th class="n">Junto a roca</th><th class="n">Rover</th><th>Lectura</th></tr>
+  ${D.model.classes.map(c=>`<tr>
+    <td><i class="sw" style="background:${c.color}"></i></td>
+    <td><b>${esc(c.reading)}</b></td>
+    <td class="n">${fmt(c.area_share*100,1)} %</td>
+    <td class="n" ${c.share_near_dune_stops>0.4?'style="color:var(--next)"':''}>${fmt(c.share_near_dune_stops*100,1)} %</td>
+    <td class="n">${fmt(c.share_near_rock_stops*100,1)} %</td>
+    <td class="n" style="color:${c.rover_preference>=1?'var(--route)':'var(--hazard)'}">${c.rover_preference.toFixed(2)}×</td>
+    <td class="muted">${c.rover_preference>=1.15?'la buscó':c.rover_preference<=0.7?'la evitó claramente':'sin preferencia marcada'}</td>
+  </tr>`).join('')}
+</table>
+<div class="grid g2" style="margin-top:14px">
+  <div class="note"><b>Cómo leer los colores:</b> son <b>categóricos</b>, no una escala.
+    Cada color es una etiqueta, como las líneas de un subte. No hay "más oscuro = peor".
+    La columna <i>Rover</i> es lo más cercano a un orden de dificultad.</div>
+  <div class="note"><b>Detalle técnico:</b> el ráster guarda un <b>índice de clase</b>, así que el visor lo
+    muestrea con <code>NearestFilter</code>. Interpolar entre la clase 1 y la 3 daría la clase 2,
+    inventando terreno que no existe.</div>
+</div>`);
+
+S.push(`
+<span class="tag">4 · Demostración</span>
+<h2>Las paradas científicas</h2>
+<p class="sub">Cada parada muestra su objetivo y una fuente de la NASA verificada, además de las fotos reales de Curiosity.</p>
+<table>
+  <tr><th class="n" style="width:30px">#</th><th style="width:170px">Parada</th><th>Objetivo científico</th><th class="n">Fotos</th></tr>
+  ${D.stops.filter(s=>s.order!==null).sort((a,b)=>a.order-b.order).map(s=>`<tr>
+    <td class="n">${s.order}</td>
+    <td><b>${esc(s.n)}</b><br><span class="muted" style="font-size:11px">${esc(s.role)}${s.sol?` · sol ${s.sol}`:''}</span></td>
+    <td style="font-size:12.5px">${esc(s.note)}</td>
+    <td class="n">${s.photos}</td></tr>`).join('')}
+</table>`);
+
+S.push(`
+<h2>Cierre</h2>
+<div class="grid g3" style="margin:20px 0">
+  <div class="card"><h3 style="margin-top:0">EDA</h3>
+    <p>8 hallazgos sobre terreno, recorrido, radiación y clima. El más fuerte: la dosis en superficie sigue el
+    ciclo solar <b>invertido</b>, con un factor 2 entre 2020 y 2025.</p></div>
+  <div class="card"><h3 style="margin-top:0">Modelos</h3>
+    <p>Dos modelos implementados y medidos. Descartamos el supervisado con evidencia (AUC 0,564, y gradient
+    boosting no mejoró) y adoptamos el no supervisado, validado con datos que nunca vio.</p></div>
+  <div class="card"><h3 style="margin-top:0">Producto</h3>
+    <p>Una aplicación que corre sin servidor ni conexión, con cada número etiquetado como medido, derivado
+    o asumido.</p></div>
+</div>
+<div class="note ok"><b>Lo que nos llevamos.</b> El resultado más útil del proyecto no fue el modelo que
+funcionó, sino entender <b>por qué el primero no funcionaba</b>. Un AUC de 0,564 con dos algoritmos distintos
+no es un fracaso: es la medición de que la pregunta estaba mal planteada. Reformularla —de "predecir dónde
+manejó un rover" a "describir el terreno y después mirar qué hizo el rover"— fue lo que produjo tanto un
+resultado medible como una validación que no se engaña a sí misma.</div>
+<p class="muted" style="margin-top:24px">Marswalk Radar · NASA Space Apps Challenge 2026 ·
+Datos: NASA JPL Mars Trek, NASA SPDF/CDAWeb, NASA PDS Atmospheres, NASA/JPL-Caltech ·
+Imágenes: NASA/JPL-Caltech (Navcam), NASA/JPL/University of Arizona (HiRISE)</p>`);
+
+/* ---------- navegación ---------- */
+const deck=document.getElementById('deck'), dots=document.getElementById('dots'), count=document.getElementById('count');
+deck.innerHTML=S.map((h,i)=>`<section class="slide" data-i="${i}">${h}</section>`).join('');
+dots.innerHTML=S.map((_,i)=>`<i data-i="${i}"></i>`).join('');
+let cur=0;
+function go(i){
+  cur=Math.max(0,Math.min(S.length-1,i));
+  deck.querySelectorAll('.slide').forEach((s,k)=>s.classList.toggle('on',k===cur));
+  dots.querySelectorAll('i').forEach((d,k)=>d.classList.toggle('on',k===cur));
+  count.textContent=`${cur+1} / ${S.length}`;
+  const s=deck.querySelector('.slide.on'); if(s) s.scrollTop=0;
+  try{location.hash=cur+1}catch(e){}
+}
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+dots.onclick=e=>{ if(e.target.dataset.i!==undefined) go(+e.target.dataset.i); };
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1);}
+  if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1);}
+  if(e.key==='Home')go(0); if(e.key==='End')go(S.length-1);
+});
+addEventListener('hashchange',()=>{const i=(parseInt(location.hash.slice(1),10)||1)-1; if(i!==cur) go(i);});
+go(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
+</script>
+</body>
+</html>
