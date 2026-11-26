@@ -624,7 +624,7 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
     que es justamente el eje que distingue un campo de rocas de uno de dunas.</p>
   </figure>
   <figure>
-    <figcaption><span class="n">10.2</span>Las cinco clases contra dos cosas que el modelo no vio</figcaption>
+    <figcaption><span class="n">10.2</span>Cuánto hay de cada clase y cuánto la recorrió Curiosity</figcaption>
     <div id="f-clases"></div>
   </figure>
   <div class="tabla"><table id="t-clases">
@@ -639,7 +639,12 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
       y otra a <b>0,64×</b>. Como el recorrido nunca fue entrada, es evidencia independiente.</li>
     </ul>
   </div>
-  <div class="nota"><b class="t">Qué NO dice la columna "rover"</b>
+  <div class="nota az"><b class="t">Cómo se lee el gráfico</b>
+    <p>La barra gris es <b>cuánto hay de esa clase en toda la superficie</b>; la de color, <b>cuánto
+    de ella recorrió Curiosity</b>. Si la de color queda <b>más baja</b> que la gris, el rover la
+    recorrió menos de lo que había: el cociente da <b>menos de 1</b>. Si queda más alta, la recorrió
+    más de lo esperable.</p></div>
+  <div class="nota"><b class="t">Qué NO dice ese cociente</b>
     <p>Dice cuánto más (o menos) atravesó Curiosity cada clase respecto de lo que ocupa en el mapa.
     <b>No es un ranking de dificultad</b>, y por eso no la pintamos de verde y rojo: fijate que
     "rough + steep" da 1,13× — el rover <i>atravesó</i> terreno rugoso y empinado más de lo
@@ -956,7 +961,7 @@ kpis('k-evt',[[fmt(D.rad.event.baseline_before,1),'µGy/día de base previa'],
 (function(){var cl=D.model.classes,f=F(880,270,{l:52,r:14,t:14,b:56});
   ejeY(f,0,50,5,function(v){return fmt(v)+' %';});
   var bw=f.iw/cl.length,s='',pts=[];
-  cl.forEach(function(c,i){var x=i*bw,a=c.area_share*100,d=c.share_near_dune_stops*100;
+  cl.forEach(function(c,i){var x=i*bw,a=c.area_share*100,d=c.share_on_curiosity_track*100;
     s+='<rect x="'+(x+bw*.15)+'" y="'+(f.ih-a/50*f.ih)+'" width="'+(bw*.3)+'" height="'+(a/50*f.ih)+
        '" fill="'+C.gris+'"/>';
     s+='<rect x="'+(x+bw*.52)+'" y="'+(f.ih-d/50*f.ih)+'" width="'+(bw*.3)+'" height="'+(d/50*f.ih)+
@@ -967,12 +972,13 @@ kpis('k-evt',[[fmt(D.rad.event.baseline_before,1),'µGy/día de base previa'],
     s+='<text x="'+(x+bw/2)+'" y="'+(f.ih+34)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+
        C.t2+'">rover '+c.rover_preference.toFixed(2)+'× '+(c.rover_preference>=1?'↑':'↓')+'</text>';
     pts.push({x:f.m.l+x+bw/2,y:f.m.t+f.ih-Math.max(a,d)/50*f.ih/2,
-      html:'<b style="color:'+c.color+'">'+esc(c.reading)+'</b><br>'+fmt(a,1)+' % del área<br>'+
-        fmt(d,1)+' % junto a dunas<br>'+fmt(c.share_near_rock_stops*100,1)+' % junto a roca<br>rover '+
-        c.rover_preference.toFixed(2)+'×'});});
+      html:'<b style="color:'+c.color+'">'+esc(c.reading)+'</b><br>'+fmt(a,1)+' % de la superficie<br>'+
+        fmt(d,1)+' % del recorrido<br>'+fmt(d,1)+' / '+fmt(a,1)+' = <b>'+c.rover_preference.toFixed(2)+
+        '×</b><br>'+(c.rover_preference>=1?'la recorrió más de lo que hay':'la recorrió menos de lo que hay')});});
   f.add(s);
   var el=document.getElementById('f-clases');
-  el.innerHTML=f.out()+leyenda([[C.gris,'% del área que ocupa'],[cl[2].color,'% junto a las paradas de dunas']]);
+  el.innerHTML=f.out()+leyenda([[C.gris,'cuánto hay en toda la superficie'],
+    [cl[2].color,'cuánto recorrió Curiosity'],['transparent','barra de color más baja = la evitó (< 1)']]);
   interactivo(el,pts);
   document.querySelector('#t-clases tbody').innerHTML=cl.map(function(c){
     return '<tr'+(c.share_near_dune_stops>.4?' class="destacada"':'')+'><th><i style="display:inline-block;'+
