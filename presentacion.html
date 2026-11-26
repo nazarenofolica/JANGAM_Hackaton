@@ -639,6 +639,12 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
       y otra a <b>0,64×</b>. Como el recorrido nunca fue entrada, es evidencia independiente.</li>
     </ul>
   </div>
+  <div class="nota"><b class="t">Qué NO dice la columna "rover"</b>
+    <p>Dice cuánto más (o menos) atravesó Curiosity cada clase respecto de lo que ocupa en el mapa.
+    <b>No es un ranking de dificultad</b>, y por eso no la pintamos de verde y rojo: fijate que
+    "rough + steep" da 1,13× — el rover <i>atravesó</i> terreno rugoso y empinado más de lo
+    esperable, no porque fuera fácil sino porque la ciencia estaba del otro lado. El caso fiable es
+    el extremo opuesto: <b>0,64×</b> en "dark + featureless", que es evitación sostenida.</p></div>
   <div class="nota mal"><b class="t">Lectura honesta</b>
     <p>Las nubes <b>se superponen</b>: no hay islas separadas. Es lo que decía el silhouette de
     0,168 — el terreno de Gale es un <b>continuo</b> y las clases son cortes dentro de él. La
@@ -957,8 +963,9 @@ kpis('k-evt',[[fmt(D.rad.event.baseline_before,1),'µGy/día de base previa'],
        '" fill="'+c.color+'"/>';
     s+='<text x="'+(x+bw/2)+'" y="'+(f.ih+17)+'" text-anchor="middle" fill="'+C.t2+'" font-size="11">'+
        esc(c.reading.split(' + ')[0])+'</text>';
+    // sin verde/rojo: el número dice por dónde fue el rover, no qué terreno es mejor
     s+='<text x="'+(x+bw/2)+'" y="'+(f.ih+34)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+
-       (c.rover_preference>=1?C.ok:C.alerta)+'">rover '+c.rover_preference.toFixed(2)+'×</text>';
+       C.t2+'">rover '+c.rover_preference.toFixed(2)+'× '+(c.rover_preference>=1?'↑':'↓')+'</text>';
     pts.push({x:f.m.l+x+bw/2,y:f.m.t+f.ih-Math.max(a,d)/50*f.ih/2,
       html:'<b style="color:'+c.color+'">'+esc(c.reading)+'</b><br>'+fmt(a,1)+' % del área<br>'+
         fmt(d,1)+' % junto a dunas<br>'+fmt(c.share_near_rock_stops*100,1)+' % junto a roca<br>rover '+
@@ -971,8 +978,8 @@ kpis('k-evt',[[fmt(D.rad.event.baseline_before,1),'µGy/día de base previa'],
     return '<tr'+(c.share_near_dune_stops>.4?' class="destacada"':'')+'><th><i style="display:inline-block;'+
       'width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;background:'+c.color+
       '"></i>'+esc(c.reading)+'</th><td>'+fmt(c.area_share*100,1)+' %</td><td>'+fmt(c.share_near_dune_stops*100,1)+
-      ' %</td><td>'+fmt(c.share_near_rock_stops*100,1)+' %</td><td style="color:'+
-      (c.rover_preference>=1?C.ok:C.alerta)+';font-weight:650">'+c.rover_preference.toFixed(2)+'×</td></tr>';}).join('');})();
+      ' %</td><td>'+fmt(c.share_near_rock_stops*100,1)+' %</td><td style="font-weight:650">'+
+      c.rover_preference.toFixed(2)+'× '+(c.rover_preference>=1?'↑':'↓')+'</td></tr>';}).join('');})();
 
 /* ---------- geometría compartida del mapa ---------- */
 var R=M.ruta;                                 // [xpx, ypx, t_min, dist_m, z, slope, clase]
