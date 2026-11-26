@@ -100,15 +100,14 @@ a{color:var(--inst)}
   .ap-mapa{height:36vh;justify-self:center}.ap-pasos{height:9em}.pista{display:none}
 }
 
-/* ---------- banda del mapa del modelo, justo después de la apertura ---------- */
-.banda{background:linear-gradient(180deg,#0A0E15,var(--fondo));border-bottom:1px solid var(--linea)}
-.banda .in{padding:var(--s8) var(--gutter) var(--s8) calc(var(--rail) + var(--gutter));
-  max-width:1160px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:var(--s7);align-items:center}
-@media (max-width:900px){.banda .in{grid-template-columns:1fr;gap:var(--s6)}}
-.banda .mapa{position:relative;width:360px;max-width:100%;aspect-ratio:420/742;border:1px solid var(--linea);
-  border-radius:12px;overflow:hidden;justify-self:center;box-shadow:0 18px 50px rgba(0,0,0,.55)}
-.banda .mapa img,.banda .mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.banda h2{font-size:clamp(21px,2.4vw,28px);margin-bottom:var(--s5)}
+/* ---------- bloque del mapa del modelo ---------- */
+.in{display:grid;grid-template-columns:auto 1fr;gap:var(--s6);align-items:center}
+@media (max-width:900px){.in{grid-template-columns:1fr}}
+.in h2{font-size:clamp(20px,2.2vw,26px);margin-bottom:var(--s5)}
+.in p{font-size:15.5px}
+.mapa{position:relative;width:340px;max-width:100%;aspect-ratio:420/742;border:1px solid var(--linea);
+  border-radius:12px;overflow:hidden;justify-self:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.mapa img,.mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .botones{display:flex;gap:11px;flex-wrap:wrap;margin-top:var(--s5)}
 .botones a{display:inline-block;text-decoration:none;border:1px solid var(--linea);border-radius:8px;
   padding:9px 15px;font-size:13.5px;color:var(--tinta);background:var(--panel2)}
@@ -239,18 +238,17 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
 
 <nav class="rail" aria-label="Capítulos"><ol>
   <li><a href="#c0"><span class="tick"></span><span class="name">El límite</span></a></li>
-  <li><a href="#cm"><span class="tick"></span><span class="name">El mapa del modelo</span></a></li>
   <li><a href="#c1"><span class="tick"></span><span class="name">Los datos</span></a></li>
   <li><a href="#c2"><span class="tick"></span><span class="name">El terreno</span></a></li>
   <li><a href="#c3"><span class="tick"></span><span class="name">Topografía</span></a></li>
-  <li><a href="#c4"><span class="tick"></span><span class="name">La ruta</span></a></li>
   <li><a href="#c5"><span class="tick"></span><span class="name">La radiación</span></a></li>
   <li><a href="#c6"><span class="tick"></span><span class="name">La tormenta</span></a></li>
   <li><a href="#c7"><span class="tick"></span><span class="name">El clima</span></a></li>
+  <li><a href="#c4"><span class="tick"></span><span class="name">La ruta</span></a></li>
+  <li><a href="#c11"><span class="tick"></span><span class="name">La demo</span></a></li>
   <li><a href="#c8"><span class="tick"></span><span class="name">Primer modelo</span></a></li>
   <li><a href="#c9"><span class="tick"></span><span class="name">Segundo modelo</span></a></li>
   <li><a href="#c10"><span class="tick"></span><span class="name">Las clases</span></a></li>
-  <li><a href="#c11"><span class="tick"></span><span class="name">La demo</span></a></li>
   <li><a href="#c12"><span class="tick"></span><span class="name">Resultados</span></a></li>
   <li><a href="#c13"><span class="tick"></span><span class="name">Conclusiones</span></a></li>
 </ol></nav>
@@ -300,31 +298,6 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
  </div>
 </section>
 
-<section class="banda" id="cm">
- <div class="in">
-  <div class="mapa" id="cm-mapa">
-    <img id="cm-img" alt="El área de estudio coloreada por tipo de terreno según el modelo de k-means">
-    <svg id="cm-svg" viewBox="0 0 420 742"></svg>
-  </div>
-  <div>
-    <span class="cap-no">El resultado</span>
-    <h2 style="margin-top:12px">El mapa que produjo el modelo</h2>
-    <p>Esta es la salida del machine learning: las <b>963.480 celdas</b> del área, cada una asignada a
-    uno de <b>cinco tipos de terreno</b> según su forma y su textura vista desde órbita. En verde, la
-    ruta; punteado, por dónde pasó Curiosity de verdad.</p>
-    <p>El modelo se entrenó <b>sin etiquetas</b> y sin ver nunca ese recorrido punteado, que por eso
-    queda libre para verificarlo después. El resto de esta página cuenta cómo se llega hasta acá: qué
-    vimos en los datos, qué modelo falló primero y por qué este sí se sostiene.</p>
-    <div id="cm-ley"></div>
-    <div class="botones">
-      <a class="pri" href="#c11">Probar la demo interactiva ↓</a>
-      <a href="#c3">Ver las cuatro capas del terreno ↓</a>
-      <a href="#c10">Cómo se validó ↓</a>
-    </div>
-  </div>
- </div>
-</section>
-
 <section class="cap" id="c1">
   <div class="cap-tit"><span class="cap-no">Los datos</span><h2>Qué teníamos antes de empezar</h2></div>
   <p class="lede">Ningún dato es inventado y ninguno es en tiempo real: todo son observaciones
@@ -370,10 +343,9 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
 </section>
 
 <section class="cap" id="c3">
-  <div class="cap-tit"><span class="cap-no">Topografía</span><h2>Cuatro maneras de mirar el mismo suelo</h2></div>
-  <p class="lede">La misma área, capa por capa. Las tres primeras son medidas o derivadas
-  directamente del modelo de elevación. La cuarta es la salida del modelo de machine learning que
-  aparece más abajo — la ponemos acá para que se vea de dónde sale y contra qué se compara.</p>
+  <div class="cap-tit"><span class="cap-no">Topografía</span><h2>Tres maneras de mirar el mismo suelo</h2></div>
+  <p class="lede">La misma área, capa por capa. Las tres son medidas o derivadas directamente del
+  modelo de elevación: todavía no hay nada aprendido acá, solo lo que el satélite midió.</p>
 
   <div class="demo">
     <div class="ctl">
@@ -381,7 +353,6 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
         <button data-l="base" class="on">Relieve</button>
         <button data-l="elev">Elevación</button>
         <button data-l="slope">Pendiente</button>
-        <button data-l="clases">Clases del modelo</button>
       </div>
       <label style="flex:1">Ruta y recorrido
         <input type="range" id="topo-op" min="0" max="100" value="100" aria-label="Opacidad de la ruta"></label>
@@ -394,35 +365,15 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
       <div>
         <div id="topo-ley"></div>
         <div class="nota az" id="topo-nota"></div>
-        <div class="nota"><b class="t">Por qué esto importa</b>
-          <p>Compará <b>Pendiente</b> con <b>Clases del modelo</b>. La pendiente describe la
-          <i>forma</i> del suelo; las clases agregan algo que la forma no contiene — la textura de
-          la superficie vista desde órbita. Hay zonas con la misma inclinación y distinta clase, y
-          esa diferencia es exactamente lo que el motor de rutas no veía.</p></div>
+        <div class="nota"><b class="t">Lo que estas capas no dicen</b>
+          <p>Las tres describen la <b>forma</b> del suelo, y ninguna distingue de qué está hecho.
+          Dos zonas con la misma inclinación se ven igual acá, aunque una sea roca firme y la otra
+          arena suelta. Esa es la brecha que más adelante intenta cerrar el modelo.</p></div>
       </div>
     </div>
   </div>
-  <p class="pie">Las cuatro capas comparten la misma grilla y el mismo encuadre (2.948 × 5.206 m),
+  <p class="pie">Las capas comparten la misma grilla y el mismo encuadre (2.948 × 5.206 m),
   así que se superponen píxel a píxel. Es la base de todo el proyecto.</p>
-</section>
-
-<section class="cap" id="c4">
-  <div class="cap-tit"><span class="cap-no">La ruta</span><h2>Una subida sostenida al Monte Sharp</h2></div>
-  <p class="lede">Con el terreno clasificado, el camino se calcula con Dijkstra sobre una grilla de
-  4 m: ocho vecinos, sin cortar esquinas y con una curva de marcha que penaliza la subida.</p>
-  <div class="kpis" id="k-ruta"></div>
-  <figure>
-    <figcaption><span class="n">4.1</span>Perfil de altura · pasá el puntero para ver cada punto</figcaption>
-    <div id="f-elev"></div>
-  </figure>
-  <div class="col2">
-    <div class="nota"><b class="t">Hallazgo 3</b>
-      <p>La ruta sube <b>+346 m</b> y baja solo 31 m. No es un paseo llano: es trepar el flanco de
-      una montaña. El 75 % va, aun así, por debajo de 10° de pendiente.</p></div>
-    <div class="nota ok"><b class="t">Validación</b>
-      <p>Cero celdas bloqueadas y cero cortes de esquina. El <b>57 %</b> del camino cae a menos de
-      50 m de por donde pasó Curiosity, que condujo 9,3 km entre los mismos extremos.</p></div>
-  </div>
 </section>
 
 <section class="cap" id="c5">
@@ -487,6 +438,71 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
       porque el sensor de REMS se dañó durante el aterrizaje. Lo declaramos como no disponible en
       vez de rellenarlo.</p></div>
   </div>
+</section>
+
+<section class="cap" id="c4">
+  <div class="cap-tit"><span class="cap-no">La ruta</span><h2>Una subida sostenida al Monte Sharp</h2></div>
+  <p class="lede">Con el terreno clasificado, el camino se calcula con Dijkstra sobre una grilla de
+  4 m: ocho vecinos, sin cortar esquinas y con una curva de marcha que penaliza la subida.</p>
+  <div class="kpis" id="k-ruta"></div>
+  <figure>
+    <figcaption><span class="n">4.1</span>Perfil de altura · pasá el puntero para ver cada punto</figcaption>
+    <div id="f-elev"></div>
+  </figure>
+  <div class="col2">
+    <div class="nota"><b class="t">Hallazgo 3</b>
+      <p>La ruta sube <b>+346 m</b> y baja solo 31 m. No es un paseo llano: es trepar el flanco de
+      una montaña. El 75 % va, aun así, por debajo de 10° de pendiente.</p></div>
+    <div class="nota ok"><b class="t">Validación</b>
+      <p>Cero celdas bloqueadas y cero cortes de esquina. El <b>57 %</b> del camino cae a menos de
+      50 m de por donde pasó Curiosity, que condujo 9,3 km entre los mismos extremos.</p></div>
+  </div>
+</section>
+
+<section class="cap" id="c11">
+  <div class="cap-tit"><span class="cap-no">La demo</span><h2>La aplicación, acá mismo</h2></div>
+  <p class="lede">Esto no es una captura: es la aplicación reconstruida con los mismos datos del
+  paquete. Movés el reloj y se mueve todo — la tripulación avanza por la ruta real, el límite de
+  retorno se cierra y las tarjetas leen la celda exacta donde están parados.</p>
+
+  <div class="demo">
+    <div class="ctl">
+      <label style="flex:1">Reloj de la misión
+        <input type="range" id="d-t" min="0" max="282" value="150" step="1" aria-label="Minuto de la caminata"></label>
+      <label><input type="checkbox" id="d-ret" checked> Límite de retorno</label>
+    </div>
+    <div class="demo-grid">
+      <div class="visor" id="d-visor">
+        <img id="d-img" alt="Mapa del área con la ruta, las paradas y el límite de retorno">
+        <canvas id="d-canvas" width="420" height="742" aria-hidden="true"></canvas>
+        <svg id="d-svg" viewBox="0 0 420 742"></svg>
+      </div>
+      <div class="tarjetas">
+        <div class="tj"><h4>Terreno</h4>
+          <div class="fila">
+            <div class="m"><span>Pendiente</span><b id="d-sl">–</b></div>
+            <div class="m"><span>Elevación</span><b id="d-el">–</b></div>
+            <div class="m"><span>Recorrido</span><b id="d-km">–</b></div>
+          </div>
+        </div>
+        <div class="tj"><h4>Ventana</h4>
+          <div class="fila">
+            <div class="m"><span>LMST</span><b id="d-h">–</b></div>
+            <div class="m"><span>Restante</span><b id="d-re">–</b></div>
+            <div class="m mg"><span>Margen</span><b id="d-mg">–</b></div>
+          </div>
+        </div>
+        <div id="d-chip"></div>
+        <div class="popup" id="d-pop"></div>
+        <p class="pie" style="margin:0">La línea ámbar se calcula igual que en la aplicación: para
+        cada celda está precomputado cuánto cuesta volver al vehículo, y se pinta donde ese número
+        coincide con el aire restante. Por eso <b>no es un círculo</b>.</p>
+      </div>
+    </div>
+  </div>
+  <p class="pie">Los 286 puntos de ruta, las 9 paradas, el recorrido de Curiosity y el ráster de
+  tiempo de retorno salen del mismo paquete <code>data/processed/gale_radar/</code> que lee la
+  aplicación real.</p>
 </section>
 
 <section class="cap" id="c8">
@@ -566,6 +582,34 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
     <p>La curva es <b>plana</b> (0,158 a 0,169): el mejor k gana por ruido. La regla que aplicamos es
     tomar el <b>k más chico dentro del 1 % del mejor</b>. Misma calidad, menos clases que leer, y no
     pretendemos una distinción que los datos no sostienen. Resultado: <b>k = 5</b>.</p></div>
+
+  <figure>
+    <figcaption><span class="n">9.2</span>El mapa que produjo el modelo</figcaption>
+    <div style="border:1px solid var(--linea);border-radius:14px;background:var(--panel);padding:var(--s5)">
+      <div class="in">
+  <div class="mapa" id="cm-mapa">
+    <img id="cm-img" alt="El área de estudio coloreada por tipo de terreno según el modelo de k-means">
+    <svg id="cm-svg" viewBox="0 0 420 742"></svg>
+  </div>
+  <div>
+    <span class="cap-no">El resultado</span>
+    <h2 style="margin-top:12px">El mapa que produjo el modelo</h2>
+    <p>Esta es la salida del machine learning: las <b>963.480 celdas</b> del área, cada una asignada a
+    uno de <b>cinco tipos de terreno</b> según su forma y su textura vista desde órbita. En verde, la
+    ruta; punteado, por dónde pasó Curiosity de verdad.</p>
+    <p>Se entrenó <b>sin etiquetas</b> y sin ver nunca ese recorrido punteado, que por eso queda
+    libre para verificarlo en el capítulo siguiente. Comparalo con la capa de pendiente de más
+    arriba: hay zonas con la misma inclinación que acá caen en clases distintas, y esa diferencia es
+    justamente lo que el motor de rutas no veía.</p>
+    <div id="cm-ley"></div>
+    <div class="botones">
+      <a class="pri" href="#c10">Cómo se validó esto ↓</a>
+      <a href="#c3">Compararlo con la pendiente ↑</a>
+    </div>
+  </div>
+ </div>
+    </div>
+  </figure>
 </section>
 
 <section class="cap" id="c10">
@@ -599,57 +643,6 @@ footer{padding:var(--s8) var(--gutter) var(--s9) calc(var(--rail) + var(--gutter
     <p>Las nubes <b>se superponen</b>: no hay islas separadas. Es lo que decía el silhouette de
     0,168 — el terreno de Gale es un <b>continuo</b> y las clases son cortes dentro de él. La
     proyección además descarta el 41,5 % de la varianza.</p></div>
-</section>
-
-<section class="cap" id="c11">
-  <div class="cap-tit"><span class="cap-no">La demo</span><h2>La aplicación, acá mismo</h2></div>
-  <p class="lede">Esto no es una captura: es la aplicación reconstruida con los mismos datos del
-  paquete. Movés el reloj y se mueve todo — la tripulación, el límite de retorno, las tarjetas y la
-  clase de terreno de la celda exacta donde están parados.</p>
-
-  <div class="demo">
-    <div class="ctl">
-      <label style="flex:1">Reloj de la misión
-        <input type="range" id="d-t" min="0" max="282" value="150" step="1" aria-label="Minuto de la caminata"></label>
-      <div class="seg" id="d-seg" role="group" aria-label="Capa del mapa">
-        <button data-l="base" class="on">Relieve</button>
-        <button data-l="clases">Clases</button>
-      </div>
-      <label><input type="checkbox" id="d-ret" checked> Límite de retorno</label>
-    </div>
-    <div class="demo-grid">
-      <div class="visor" id="d-visor">
-        <img id="d-img" alt="Mapa del área con la ruta, las paradas y el límite de retorno">
-        <canvas id="d-canvas" width="420" height="742" aria-hidden="true"></canvas>
-        <svg id="d-svg" viewBox="0 0 420 742"></svg>
-      </div>
-      <div class="tarjetas">
-        <div class="tj"><h4>Terreno</h4>
-          <div class="fila">
-            <div class="m"><span>Pendiente</span><b id="d-sl">–</b></div>
-            <div class="m"><span>Elevación</span><b id="d-el">–</b></div>
-            <div class="m"><span>Recorrido</span><b id="d-km">–</b></div>
-          </div>
-          <div class="tipo"><i id="d-ci"></i><span id="d-cn">–</span></div>
-        </div>
-        <div class="tj"><h4>Ventana</h4>
-          <div class="fila">
-            <div class="m"><span>LMST</span><b id="d-h">–</b></div>
-            <div class="m"><span>Restante</span><b id="d-re">–</b></div>
-            <div class="m mg"><span>Margen</span><b id="d-mg">–</b></div>
-          </div>
-        </div>
-        <div id="d-chip"></div>
-        <div class="popup" id="d-pop"></div>
-        <p class="pie" style="margin:0">La línea ámbar se calcula igual que en la aplicación: para
-        cada celda está precomputado cuánto cuesta volver al vehículo, y se pinta donde ese número
-        coincide con el aire restante. Por eso <b>no es un círculo</b>.</p>
-      </div>
-    </div>
-  </div>
-  <p class="pie">Los 286 puntos de ruta, las 9 paradas, el recorrido de Curiosity y el ráster de
-  tiempo de retorno salen del mismo paquete <code>data/processed/gale_radar/</code> que lee la
-  aplicación real.</p>
 </section>
 
 <section class="cap" id="c12">
@@ -1092,10 +1085,7 @@ pintaApertura();
       [['#28375A','más bajo'],['#FFB443','más alto']]],
     slope:['Pendiente',
       'Gradiente del modelo de elevación suavizado. Era la única variable que el motor de rutas usaba antes del modelo: todo lo que no fuera inclinación le resultaba invisible.',
-      [['#1E2846','0°'],['#FF8C3C','30° o más']]],
-    clases:['Clases del modelo (k-means)',
-      'La salida del segundo modelo: cada celda asignada a uno de cinco tipos, usando forma y textura. Es la misma grilla de las otras tres capas.',
-      null]};
+      [['#1E2846','0°'],['#FF8C3C','30° o más']]]};
   function set(l){
     img.src=L[l];
     var t=T[l],items=t[2]||D.model.classes.map(function(c){return [c.color,c.reading];});
@@ -1135,9 +1125,6 @@ function demoPinta(){
   document.getElementById('d-h').textContent=hhmm(600+t);
   document.getElementById('d-re').textContent=hhmm(rest);
   document.getElementById('d-mg').innerHTML=Math.round(mg)+'<small> min</small>';
-  var cl=M.clases[Math.round(pos[6])]||M.clases[0];
-  document.getElementById('d-ci').style.background=cl.c;
-  document.getElementById('d-cn').textContent=cl.n;
   document.getElementById('d-chip').innerHTML = mg<95
     ? '<span class="chip">MARGEN DE RETORNO BAJO · '+Math.round(mg)+' min</span>' : '';
   var prox=null;
@@ -1154,13 +1141,7 @@ function demoPinta(){
     pop.innerHTML='<div class="tt">'+esc(fin?fin.n:'Recogida')+'</div><div class="ob">Recogida completada con '+
       Math.round(mg)+' minutos de margen.</div>'; }
 }
-if(dT){ dT.addEventListener('input',demoPinta); dRet.addEventListener('change',demoPinta);
-  document.getElementById('d-seg').addEventListener('click',function(e){
-    if(!e.target.dataset.l) return;
-    dImg.src=L[e.target.dataset.l];
-    [].forEach.call(this.querySelectorAll('button'),function(b){
-      b.classList.toggle('on',b.dataset.l===e.target.dataset.l);});});
-  demoPinta(); }
+if(dT){ dT.addEventListener('input',demoPinta); dRet.addEventListener('change',demoPinta); demoPinta(); }
 
 /* ---------- riel ---------- */
 (function(){
